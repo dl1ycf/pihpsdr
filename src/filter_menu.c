@@ -556,8 +556,8 @@ void filter_menu(GtkWidget *parent, int id) {
       w = gtk_combo_box_text_new();
       gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(w), NULL, "None");
       gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(w), NULL, "Double Pole");
-      gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(w), NULL, "Gaussian");
       gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(w), NULL, "Matched");
+      gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(w), NULL, "Gaussian");
       gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(w), NULL, "Bi-Quad");
       gtk_combo_box_set_active(GTK_COMBO_BOX(w), vfo[myrx->id].cwAudioPeakFilter);
       g_signal_connect(w, "changed", G_CALLBACK(cw_apf_cb), NULL);
