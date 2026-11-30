@@ -1842,26 +1842,28 @@ void rx_set_cw_peak(const RECEIVER *rx, int apf, double freq) {
   //
   //   apf    |
   // ---------+------------------
-  //    1     | Double-Pole (IIR)
-  //    2     | Gaussian    (FIR)
-  //    3     | Matched     (FIR)
+  //    1     | Double-Pole (FIR)
+  //    2     | Matched     (FIR)
+  //    3     | Gaussian    (FIR)
   //    4     | BiQuad      (IIR)
   //
   // We only use a fraction of the width of the main IF filter, but limit this
-  // from below to 25 Hz for the IIR and to 15 Hz for the FIR filters.
+ // from below to 25 Hz for the BiQuad (IIR) and to 15 Hz for the other (FIR) filters.
   //
   if (apf > 0) {
     double width, gain;
     //
     // Adjust zero-offset gain to +3 dB, and make
     // the width of the APF "fit" to the width of
-    // the main filter.
+    // the main filter. The nominal width is chosen
+    // such that the "10 dB width" of the peak filter
+    // is one third of the nominal filter width.
     //
     switch (apf) {
     case 1:
       // Double pole
       width = 0.19 * (rx->filter_high - rx->filter_low);
-      if (width < 25.0) { width = 25.0; }   // Do not go below 25 Hz to avoid ringing
+      if (width < 15.0) { width = 15.0; }   // Do not go below 15 Hz
       gain = 2.00;
       break;
     case 2:
