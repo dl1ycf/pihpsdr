@@ -347,7 +347,7 @@ static int tci_queue_binary_frame (CLIENT *client, const unsigned char* data, si
 // Send a text (msg) to a client
 //
 static void tci_send_text (CLIENT *client, const char* msg) {
-  if (rigctl_debug && client != NULL) { t_print ("TCI%d response: %s\n", client->seq, msg ? msg : "(null)"); }
+  if (rigctl_debug && client != NULL) { t_print ("TCI --> to %d: %s\n", client->seq, msg ? msg : "(null)"); }
   tci_queue_frame (client, opTEXT, msg, 1);
 }
 
@@ -864,8 +864,10 @@ static void tci_send_split (CLIENT *client) {
   //
   if (vfo_get_tx_vfo() == VFO_A) {
     tci_send_text (client, "split_enable:0,false;");
+    client->last_split = 0;
   } else {
     tci_send_text (client, "split_enable:0,true;");
+    client->last_split = 1;
   }
 }
 
@@ -1101,6 +1103,14 @@ static void tci_send_mode (CLIENT *client, int v) {
   int m = vfo[v].mode;
   snprintf (msg, MAXMSGSIZE, "modulation:%d,%s;", v, tci_mode_name (m));
   tci_send_text (client, msg);
+  switch (v) {
+  case VFO_A:
+    client->last_ma = m;
+    break;
+  case VFO_B:
+    client->last_mb = m;
+    break;
+  }
 }
 
 static int tci_parse_mode (const char* mode_str) {
@@ -2305,18 +2315,16 @@ static gboolean tci_reporter (gpointer data) {
   // - VFO A/B frequencies (if changed, upon each invocation)
   // - VFO A/B modes       (if changed, upon each invocation)
   //
-  long long fx = vfo_get_tx_freq();
-  if (fx != client->last_fx) {
-    tci_send_txfreq (client);
-  }
-  int sp = (vfo_get_tx_vfo() == VFO_B);
-  int mx = radio_is_transmitting();
-  if (sp != client->last_split) {
-    tci_send_split (client);
-    client->last_split = sp;
-  }
   if (transmitter) {
-    if (mx != client->last_mox) {
+    long long fx = vfo_get_tx_freq();
+    if (fx != client->last_fx) {
+      tci_send_txfreq (client);
+    }
+    int sp = (vfo_get_tx_vfo() != VFO_A);
+    if (sp != client->last_split) {
+      tci_send_split (client);
+    }
+    if (mox != client->last_mox) {
       tci_send_mox (client);
     }
   }
@@ -2345,24 +2353,20 @@ static gboolean tci_reporter (gpointer data) {
     tci_send_dds (client, 0);
   }
   if (fb != client->last_fb) {
-    tci_send_vfo (client, 0, 1);
+    tci_send_vfo (client, 0, 1);   // RX1 channel 2
     if (receivers > 1) {
-      tci_send_vfo (client, 1, 0);
-      tci_send_vfo (client, 1, 1);
-      tci_send_dds (client, 1);
+      tci_send_vfo (client, 1, 0); // RX2 channel 1
+      tci_send_vfo (client, 1, 1); // RX2 channel 2
+      tci_send_dds (client, 1);    // RX2
     }
   }
   if (ma  != client->last_ma) {
     tci_send_mode (client, 0);
     tci_send_rx_filter_band (client, 0);
-    client->last_ma = ma;
   }
-  if (mb  != client->last_mb) {
-    if (receivers > 1) {
-      tci_send_mode (client, 1);
-      tci_send_rx_filter_band (client, 1);
-      client->last_mb = mb;
-    }
+  if ((receivers > 1) && (mb != client->last_mb)) {
+    tci_send_mode (client, 1);
+    tci_send_rx_filter_band (client, 1);
   }
   return TRUE;
 }
@@ -2425,7 +2429,7 @@ static int tci_process_ws_payload (gpointer data) {
   switch (load->type) {
   case opTEXT:
     if (rigctl_debug) {
-      t_print ("TCI%d command rcvd=%s\n", load->client->seq, load->msg);
+      t_print ("TCI <-- from %d: %s\n", load->client->seq, load->msg);
     }
     tci_handle_text (load->client, load->msg);
     break;
