@@ -573,7 +573,6 @@ void display_menu(GtkWidget *parent) {
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(btn), (double)myrx->panadapter_ignore_range_divider);
     gtk_grid_attach(GTK_GRID(mygrid), btn, col + 1, row, 1, 1);
     g_signal_connect(btn, "value_changed", G_CALLBACK(panadapter_ignore_range_divider_value_changed_cb), myrx);
-    row++;
   }
   //
   // Since the RECEIVER and TRANSMITTER data structures are different, we have to repeat code
@@ -667,7 +666,6 @@ void display_menu(GtkWidget *parent) {
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(btn), (double)transmitter->panadapter_ignore_range_divider);
     gtk_grid_attach(GTK_GRID(tx_grid), btn, col + 1, row, 1, 1);
     g_signal_connect(btn, "value_changed", G_CALLBACK(tx_panadapter_ignore_range_divider_value_changed_cb), NULL);
-    row++;
   }
   sub_menu = dialog;
   gtk_widget_show_all(dialog);

@@ -51,12 +51,12 @@
  *  - VFO A/B frequencies (if changed, every 500 msec)
  *  - VFO A/B modes       (if changed, every 500 msec)
  *
- * To this end, the function tci_reporter() will be invoked every 500 ms to keep
+ * To this end, the function tci_reporter() will be invoked every 200 ms to keep
  * ALL clients up-to-date about these important states.
  *
- * In many cases, a "report to all clients" or "broadcast" is implemented here, but this
- * then only applies to state changes induced by TCI commands. It is well possible that
- * these broadcast functions will be removed sooner or later.
+ * For other state changes, we do not broadcast to all clients but send back to the
+ * client that requested the change (only). This violates the TCI standard but any state
+ * change not induced by a TCI command will not be broadcasted either.
  *
  * Restrictions on audio streams:
  * ------------------------------
@@ -73,6 +73,29 @@
  *  - data format float32
  *  - sample rate 48000 kHz
  *  - one (MONO) or two channels (STEREO)
+ *
+ * Complications for the client-server model:
+ * ------------------------------------------
+ *
+ * If the pihpsdr client is also a TCI client: "some state change requests" are just
+ * sent to the pihpsdr server, and the actual state change is made when a response
+ * from the pihpsdr server has been received and processes.
+ * In this case, an immediate TCI response will report the "old" state and this
+ * upsets some clients. A notable example is WSJTX: if it sends a command
+ * "trx:0,true,tci" to put pihpsdr into TX mode and then gets the response "trx:0,false"
+ * it will stop the connection. Therefore, a pihpsdr client has to wait for the MOX
+ * change to become effective before answering. Of course, the MOX state may never change
+ * due to an out-of-band or TXinhibit condition, so after a while (e.g. 500 msec) it is
+ * OK to report the "old" state.
+ * Of course, the "waiting time" must contain calls to g_context_main_iteration() such
+ * that other tasks in the GTK queue can be processed (including pihpsdr server responses).
+ *
+ * Here is a list of function calls with such "delayed" state changes:
+ *
+ * radio_set_mox()          --> tci_radio_clear_mox(), tci_cmd_trx()
+ * radio_set_tune()         --> tci_cmd_tune()
+ * vfo_id_set_frequency()   --> tci_set_dds(), tci_set_vfo()
+ * vfo_id_mode_changed()    --> tci_cmd_modulation()
  *
  */
 
@@ -198,7 +221,6 @@ typedef struct _payload {
   size_t  len;
 } PAYLOAD;
 
-static gpointer tci_lws_server (gpointer data);
 static void tci_lws_free_queue (CLIENT *client);
 static void tci_update_audio_global (void);
 static void tci_handle_binary_lws (CLIENT *client, const unsigned char* data, size_t len, struct lws *wsi);
@@ -221,11 +243,10 @@ typedef struct {
 
 static const TCI_DISPATCH tci_dispatch[];
 
-static void tci_send_smeter (CLIENT *client, int v);
-static void tci_send_rx_filter_band (CLIENT *client, int v);
-static void tci_send_text (CLIENT *client, const char* msg);
-static int tci_queue_frame (CLIENT *client, int type, const char* msg, int check_running);
-
+//
+// Some 'helper' functions to obtain legal bool, int, ll, double arguments
+// and to restrict them to a specified interval
+//
 static int tci_bool (const char* s) {
   return s != NULL && (*s == '1' || !g_ascii_strcasecmp (s, "true"));
 }
@@ -254,10 +275,13 @@ static double tci_clamp_double(double value, double min, double max) {
   return value;
 }
 
-static int tci_queue_frame (CLIENT *client, int type, const char* msg, int check_running) {
+//
+// Queue a text command (msg) to be sent to the client
+//
+static void tci_queue_frame (CLIENT *client, int type, const char* msg, int check_running) {
   PAYLOAD *resp;
-  if (client == NULL) { return 0; }
-  if (check_running && !client->running) { return 0; }
+  if (client == NULL) { return; }
+  if (check_running && !client->running) { return; }
   resp = g_new (PAYLOAD, 1);
   resp->client = client;
   resp->type = type;
@@ -270,7 +294,7 @@ static int tci_queue_frame (CLIENT *client, int type, const char* msg, int check
   }
   if (type == opTEXT && client->idle_queued >= 100) {
     g_free (resp);
-    return 0;
+    return;
   }
   client->idle_queued++;
   if (client->wsi != NULL) {
@@ -282,13 +306,16 @@ static int tci_queue_frame (CLIENT *client, int type, const char* msg, int check
     if (tci_lws_context != NULL) {
       lws_cancel_service (tci_lws_context);
     }
-    return 1;
+    return;
   }
   g_free (resp);
   if (client->idle_queued > 0) { client->idle_queued--; }
-  return 0;
+  return;
 }
 
+//
+// Queue a binary frame (audio data) to be sent to the client
+//
 static int tci_queue_binary_frame (CLIENT *client, const unsigned char* data, size_t len) {
   PAYLOAD *resp;
   if (client == NULL || data == NULL || len == 0 || !client->running) { return 0; }
@@ -316,11 +343,17 @@ static int tci_queue_binary_frame (CLIENT *client, const unsigned char* data, si
   return 1;
 }
 
+//
+// Send a text (msg) to a client
+//
 static void tci_send_text (CLIENT *client, const char* msg) {
   if (rigctl_debug && client != NULL) { t_print ("TCI%d response: %s\n", client->seq, msg ? msg : "(null)"); }
-  (void) tci_queue_frame (client, opTEXT, msg, 1);
+  tci_queue_frame (client, opTEXT, msg, 1);
 }
 
+//
+// reset CW system
+//
 static void tci_cw_msg_reset_state(void) {
   tci_cw_msg_pending_callsign[0] = 0;
   tci_cw_msg_active_callsign[0] = 0;
@@ -332,37 +365,33 @@ static void tci_cw_msg_reset_state(void) {
   tci_cw_msg_suffix_pending = 0;
 }
 
-static void tci_cw_send_to_all(const char *msg) {
-  for (int c = 0; c < TCI_MAX_CLIENTS; c++) {
-    if (tciclient[c].running) {
-      tci_send_text(tciclient + c, msg);
-    }
-  }
-}
-
-static int tci_cw_msg_queue_next(void) {
+//
+// Send next CW characters from a "compound message" after
+// the prefix has been sent.
+//
+static void tci_cw_msg_queue_next(CLIENT *client) {
   int call_len;
-  if (!tci_cw_msg_active) {
-    return 0;
+  if (!tci_cw_msg_active || client == NULL || !client->tx_owner) {
+    return;
   }
   call_len = (int) strlen(tci_cw_msg_active_callsign);
   if (call_len > 0 && tci_cw_msg_call_repeat_index < tci_cw_msg_call_repeat) {
     if (tci_cw_msg_call_pos < call_len) {
       rigctl_queue_cw_char(tci_cw_msg_active_callsign[tci_cw_msg_call_pos]);
       tci_cw_msg_call_pos++;
-      return 1;
+      return;
     }
     tci_cw_msg_call_repeat_index++;
     if (tci_cw_msg_call_repeat_index < tci_cw_msg_call_repeat) {
       tci_cw_msg_call_pos = 0;
       rigctl_queue_cw_char(' ');
-      return 1;
+      return;
     }
   }
   if (tci_cw_msg_pending_callsign[0] != 0) {
     char callsign_msg[MAXMSGSIZE];
     snprintf(callsign_msg, sizeof(callsign_msg), "callsign_send:%s;", tci_cw_msg_pending_callsign);
-    tci_cw_send_to_all(callsign_msg);
+    tci_send_text(client, callsign_msg);
     tci_cw_msg_pending_callsign[0] = 0;
   }
   if (tci_cw_msg_suffix_pending) {
@@ -371,13 +400,16 @@ static int tci_cw_msg_queue_next(void) {
       char suffix_text[MAXMSGSIZE];
       snprintf(suffix_text, sizeof(suffix_text), " %s", tci_cw_msg_active_suffix);
       rigctl_queue_cw_string(suffix_text);
-      return 1;
+      return;
     }
   }
   tci_cw_msg_reset_state();
-  return 0;
+  return;
 }
 
+//
+// Update audio state, depending on RX/TX settings
+//
 static void tci_update_audio_global (void) {
   //
   // This updates the global variables
@@ -402,6 +434,9 @@ static void tci_update_audio_global (void) {
   tci_audio_tx_active = entx;
 }
 
+//
+// To be called if there is (enough) audio data to be written
+//
 void tci_audio_wakeup (void) {
   tci_lws_pending_writable = 1;
   if (tci_lws_context != NULL) {
@@ -409,6 +444,9 @@ void tci_audio_wakeup (void) {
   }
 }
 
+//
+// Queue next audio frame (unless there is no data)
+//
 static void tci_queue_rx_audio_frame (CLIENT *client, int receiver_id) {
   TCI_STREAM stream;
   size_t frame_len;
@@ -424,6 +462,9 @@ static void tci_queue_rx_audio_frame (CLIENT *client, int receiver_id) {
 }
 
 
+//
+// Queue next TX chrono frame
+//
 static int tci_queue_tx_chrono_frame (CLIENT *client) {
   TCI_STREAM_HEADER header;  // only the header will be sent
   int queued;
@@ -446,6 +487,9 @@ static int tci_queue_tx_chrono_frame (CLIENT *client) {
   return queued;
 }
 
+//
+// Process incoming frame with (TX) audio data
+//
 static void tci_handle_binary (CLIENT *client, const TCI_STREAM *stream, size_t len) {
   if (client == NULL || stream == NULL || len < sizeof(TCI_STREAM_HEADER)) { return; }
   switch (stream->header.type) {
@@ -533,6 +577,10 @@ static void tci_handle_binary_lws (CLIENT *client, const unsigned char* data, si
   client->binary_rx_len = 0;
 }
 
+//
+// Loop through all clients, those with RX audio enabled
+// get audio data
+//
 static void tci_service_rx_audio (void) {
   for (int c = 0; c < TCI_MAX_CLIENTS; c++) {
     if (tciclient[c].running) {
@@ -589,15 +637,6 @@ static void tci_send_vfo_locks (CLIENT *client, int receiver_id) {
   tci_send_vfo_lock (client, receiver_id, 1);
 }
 
-static void tci_broadcast_lock (void) {
-  for (int c = 0; c < TCI_MAX_CLIENTS; c++) {
-    if (tciclient[c].running) {
-      tci_send_lock (tciclient + c, VFO_A);
-      tci_send_vfo_locks (tciclient + c, VFO_A);
-    }
-  }
-}
-
 //
 // There are four (!) frequencies to report, namely for RX0/1 channel0/1.
 // RX=0 channel=0: reports VFO-A frequency, all other combination report VFO-B
@@ -622,49 +661,42 @@ static void tci_send_vfo (CLIENT *client, int v, int c) {
   tci_send_text (client, msg);
 }
 
-static void tci_broadcast_dds (int v) {
-  for (int c = 0; c < TCI_MAX_CLIENTS; c++) {
-    if (tciclient[c].running) {
-      tci_send_dds (tciclient + c, v);
-    }
-  }
-}
-
-static void tci_broadcast_vfo (int v, int chan) {
-  for (int c = 0; c < TCI_MAX_CLIENTS; c++) {
-    if (tciclient[c].running) {
-      tci_send_vfo (tciclient + c, v, chan);
-    }
-  }
-}
-
+//
+// piHPSDR cannot set the DDC frequency when in CTUN mode, so we
+// set the VFO frequency instead.
+//
 static void tci_set_dds (CLIENT *client, int VfoNr,  long long SetFreq) {
   if (VfoNr < 0 || VfoNr > 1) { return; }
-  if (VfoNr == VFO_A) {
-    vfo_id_set_frequency (VFO_A, SetFreq);
-    client->last_fa = SetFreq;
-    g_idle_add (ext_vfo_update, NULL);
-  } else {
-    vfo_id_set_frequency (VFO_B, SetFreq);
-    client->last_fb = SetFreq;
-    g_idle_add (ext_vfo_update, NULL);
+  vfo_id_set_frequency (VfoNr, SetFreq); // effect DELAYED in pihpsdr client
+  if (radio_is_remote) {
+    // wait up to 500 msec for the state change to become effective
+    for (int i = 0; i < 50; i++) {
+      long long f = vfo[VfoNr].ctun ? vfo[VfoNr].ctun_frequency : vfo[VfoNr].frequency;
+      if (SetFreq == f) { break; }
+      g_main_context_iteration(NULL, 0);
+      usleep(10000);
+   }
   }
-  tci_broadcast_dds (VfoNr);
+  g_idle_add (ext_vfo_update, NULL);
+  // The caller invokes tci_send_dds()
 }
 
 static void tci_set_vfo (CLIENT *client, int VfoNr, int Ch, long long SetFreq) {
   if (VfoNr < 0 || VfoNr > 1) { return; }
   if (Ch < 0 || Ch > 1) { return; }
-  if (VfoNr == VFO_A && Ch == 0) {
-    vfo_id_set_frequency (VFO_A, SetFreq);
-    client->last_fa = SetFreq;
-    g_idle_add (ext_vfo_update, NULL);
-  } else {
-    vfo_id_set_frequency (VFO_B, SetFreq);
-    client->last_fb = SetFreq;
-    g_idle_add (ext_vfo_update, NULL);
+  int myvfo = (VfoNr == VFO_A && Ch == 0) ? VFO_A : VFO_B;
+  vfo_id_set_frequency (myvfo, SetFreq); // effect DELAYED in pihpsdr client
+  if (radio_is_remote) {
+    // wait up to 500 msec for the state change to become effective
+    for (int i = 0; i < 50; i++) {
+      long long f = vfo[myvfo].ctun ? vfo[myvfo].ctun_frequency : vfo[myvfo].frequency;
+      if (SetFreq == f) { break; }
+      g_main_context_iteration(NULL, 0);
+      usleep(10000);
+   }
   }
-  tci_broadcast_vfo (VfoNr, Ch);
+  g_idle_add (ext_vfo_update, NULL);
+  // The caller invokes tci_send_vfo()
 }
 
 static void tci_send_limits (CLIENT *client) {
@@ -757,19 +789,13 @@ static void tci_send_rit_enable (CLIENT *client, int receiver_id) {
   tci_send_text (client, msg);
 }
 
-static void tci_send_rit_offset_value (CLIENT *client, int receiver_id, long long value) {
+static void tci_send_rit_offset (CLIENT *client, int receiver_id) {
   char msg[MAXMSGSIZE];
-  if (client == NULL) { return; }
-  if (receiver_id < 0 || receiver_id >= receivers || receiver[receiver_id] == NULL) { return; }
+  long long value;
+  if (receiver_id < 0 || receiver_id >= receivers || receiver[receiver_id] == NULL || client == NULL) { return; }
+  value = vfo[receiver_id].rit_enabled ? vfo[receiver_id].rit : 0;
   snprintf (msg, MAXMSGSIZE, "rit_offset:%d,%lld;", receiver_id, value);
   tci_send_text (client, msg);
-}
-
-static void tci_send_rit_offset (CLIENT *client, int receiver_id) {
-  long long value;
-  if (receiver_id < 0 || receiver_id >= receivers || receiver[receiver_id] == NULL) { return; }
-  value = vfo[receiver_id].rit_enabled ? vfo[receiver_id].rit : 0;
-  tci_send_rit_offset_value (client, receiver_id, value);
 }
 
 static void tci_send_xit_enable (CLIENT *client) {
@@ -783,21 +809,16 @@ static void tci_send_xit_enable (CLIENT *client) {
   tci_send_text (client, msg);
 }
 
-static void tci_send_xit_offset_value (CLIENT *client, long long value) {
-  char msg[MAXMSGSIZE];
-  if (client == NULL) { return; }
-  snprintf (msg, MAXMSGSIZE, "xit_offset:0,%lld;", value);
-  tci_send_text (client, msg);
-}
-
 static void tci_send_xit_offset (CLIENT *client) {
   int txvfo;
   long long value;
+  char msg[MAXMSGSIZE];
   if (client == NULL) { return; }
   txvfo = vfo_get_tx_vfo();
   if (txvfo < VFO_A || txvfo > VFO_B) { return; }
   value = vfo[txvfo].xit_enabled ? vfo[txvfo].xit : 0;
-  tci_send_xit_offset_value (client, value);
+  snprintf (msg, MAXMSGSIZE, "xit_offset:0,%lld;", value);
+  tci_send_text (client, msg);
 }
 
 static void tci_send_tune_drive (CLIENT *client) {
@@ -827,14 +848,6 @@ static void tci_send_rx_filter_band (CLIENT *client, int v) {
   tci_send_text (client, msg);
 }
 
-static void tci_broadcast_rx_filter_band (int receiver_id) {
-  for (int c = 0; c < TCI_MAX_CLIENTS; c++) {
-    if (tciclient[c].running) {
-     tci_send_rx_filter_band (tciclient + c, receiver_id);
-    }
-  }
-}
-
 void tci_rx_filter_band_changed (int receiver_id) {
   if (!tci_running) { return; }
   if (receiver_id < 0 || receiver_id >= receivers || receiver[receiver_id] == NULL) { return; }
@@ -851,10 +864,8 @@ static void tci_send_split (CLIENT *client) {
   //
   if (vfo_get_tx_vfo() == VFO_A) {
     tci_send_text (client, "split_enable:0,false;");
-    client->last_split = 0;
   } else {
     tci_send_text (client, "split_enable:0,true;");
-    client->last_split = 1;
   }
 }
 
@@ -883,41 +894,11 @@ static void tci_send_mute (CLIENT *client) {
   tci_send_text (client, msg);
 }
 
-static void tci_send_mute_state (CLIENT *client, int state) {
-  char msg[MAXMSGSIZE];
-  snprintf (msg, MAXMSGSIZE, "mute:%s;", state ? "true" : "false");
-  tci_send_text (client, msg);
-}
-
-static void tci_broadcast_mute_state (int state) {
-  for (int c = 0; c < TCI_MAX_CLIENTS; c++) {
-    if (tciclient[c].running) {
-      tci_send_mute_state (tciclient + c, state);
-    }
-  }
-}
-
 static void tci_send_rx_mute (CLIENT *client, int receiver_id) {
   char msg[MAXMSGSIZE];
   if (receiver_id < 0 || receiver_id >= receivers || receiver[receiver_id] == NULL) { return; }
   snprintf (msg, MAXMSGSIZE, "rx_mute:%d,%s;", receiver_id, receiver[receiver_id]->mute_radio ? "true" : "false");
   tci_send_text (client, msg);
-}
-
-static void tci_send_rx_mute_state (CLIENT *client, int receiver_id, int state) {
-  char msg[MAXMSGSIZE];
-  if (receiver_id < 0 || receiver_id >= receivers || receiver[receiver_id] == NULL) { return; }
-  snprintf (msg, MAXMSGSIZE, "rx_mute:%d,%s;", receiver_id, state ? "true" : "false");
-  tci_send_text (client, msg);
-}
-
-static void tci_broadcast_rx_mute_state (int receiver_id, int state) {
-  if (receiver_id < 0 || receiver_id >= receivers || receiver[receiver_id] == NULL) { return; }
-  for (int c = 0; c < TCI_MAX_CLIENTS; c++) {
-    if (tciclient[c].running) {
-      tci_send_rx_mute_state (tciclient + c, receiver_id, state);
-    }
-  }
 }
 
 static double conv_sql_pi_to_tci(double pival) {
@@ -953,13 +934,6 @@ static void tci_send_sql_enable (CLIENT *client, int receiver_id) {
   tci_send_text (client, msg);
 }
 
-static void tci_send_sql_enable_value (CLIENT *client, int receiver_id, int state) {
-  char msg[MAXMSGSIZE];
-  if (receiver_id < 0 || receiver_id >= receivers || receiver_id >= 2 || receiver[receiver_id] == NULL) { return; }
-  snprintf (msg, MAXMSGSIZE, "sql_enable:%d,%s;", receiver_id, state ? "true" : "false");
-  tci_send_text (client, msg);
-}
-
 static void tci_send_sql_level (CLIENT *client, int receiver_id) {
   char msg[MAXMSGSIZE];
   double value;
@@ -985,13 +959,6 @@ static void tci_send_rx_nf_enable (CLIENT *client, int receiver_id) {
   tci_send_text (client, msg);
 }
 
-static void tci_send_rx_nf_enable_value (CLIENT *client, int receiver_id, int state) {
-  char msg[MAXMSGSIZE];
-  if (receiver_id < 0 || receiver_id >= receivers || receiver_id >= 2 || receiver[receiver_id] == NULL) { return; }
-  snprintf (msg, MAXMSGSIZE, "rx_nf_enable:%d,%s;", receiver_id, state ? "true" : "false");
-  tci_send_text (client, msg);
-}
-
 static void tci_send_rx_nb_enable (CLIENT *client, int receiver_id) {
   char msg[MAXMSGSIZE];
   if (receiver_id < 0 || receiver_id >= receivers || receiver_id >= 2 || receiver[receiver_id] == NULL) { return; }
@@ -1007,13 +974,6 @@ static void tci_send_rx_bin_enable (CLIENT *client, int receiver_id) {
   state = receiver[receiver_id]->binaural;
   snprintf (msg, MAXMSGSIZE, "rx_bin_enable:%d,%s;", receiver_id,
             state ? "true" : "false");
-  tci_send_text (client, msg);
-}
-
-static void tci_send_rx_bin_enable_value (CLIENT *client, int receiver_id, int state) {
-  char msg[MAXMSGSIZE];
-  if (receiver_id < 0 || receiver_id >= receivers || receiver_id >= 2 || receiver[receiver_id] == NULL) { return; }
-  snprintf (msg, MAXMSGSIZE, "rx_bin_enable:%d,%s;", receiver_id, state ? "true" : "false");
   tci_send_text (client, msg);
 }
 
@@ -1043,28 +1003,12 @@ static void tci_send_volume (CLIENT *client) {
   tci_send_text (client, msg);
 }
 
-static void tci_send_volume_value (CLIENT *client, double value) {
-  char msg[MAXMSGSIZE];
-  value = tci_clamp_double(value, -40.0, 0.0);
-  snprintf (msg, MAXMSGSIZE, "volume:%0.0f;", value);
-  tci_send_text (client, msg);
-}
-
 static void tci_send_rx_volume (CLIENT *client, int receiver_id, int channel) {
   char msg[MAXMSGSIZE];
   double value;
   if (receiver_id < 0 || receiver_id >= receivers || receiver_id >= 2 || receiver[receiver_id] == NULL) { return; }
   if (channel < 0 || channel > 1) { return; }
   value = tci_clamp_double(receiver[receiver_id]->volume, -40.0, 0.0);
-  snprintf (msg, MAXMSGSIZE, "rx_volume:%d,%d,%0.0f;", receiver_id, channel, value);
-  tci_send_text (client, msg);
-}
-
-static void tci_send_rx_volume_value (CLIENT *client, int receiver_id, int channel, double value) {
-  char msg[MAXMSGSIZE];
-  if (receiver_id < 0 || receiver_id >= receivers || receiver_id >= 2 || receiver[receiver_id] == NULL) { return; }
-  if (channel < 0 || channel > 1) { return; }
-  value = tci_clamp_double(value, -40.0, 0.0);
   snprintf (msg, MAXMSGSIZE, "rx_volume:%d,%d,%0.0f;", receiver_id, channel, value);
   tci_send_text (client, msg);
 }
@@ -1076,24 +1020,6 @@ static void tci_send_agc_gain (CLIENT *client, int receiver_id) {
   value = tci_clamp_double(receiver[receiver_id]->agc_gain, -20.0, 120.0);
   snprintf (msg, MAXMSGSIZE, "agc_gain:%d,%0.0f;", receiver_id, value);
   tci_send_text (client, msg);
-}
-
-static void tci_send_agc_gain_value (CLIENT *client, int receiver_id, double value) {
-  char msg[MAXMSGSIZE];
-  if (receiver_id < 0 || receiver_id >= receivers || receiver_id >= 2 || receiver[receiver_id] == NULL) { return; }
-  value = tci_clamp_double(value, -20.0, 120.0);
-  snprintf (msg, MAXMSGSIZE, "agc_gain:%d,%0.0f;", receiver_id, value);
-  tci_send_text (client, msg);
-}
-
-static void tci_broadcast_agc_gain_value (int receiver_id, double value) {
-  if (receiver_id < 0 || receiver_id >= receivers || receiver_id >= 2 || receiver[receiver_id] == NULL) { return; }
-  value = tci_clamp_double(value, -20.0, 120.0);
-  for (int c = 0; c < TCI_MAX_CLIENTS; c++) {
-    if (tciclient[c].running) {
-      tci_send_agc_gain_value(tciclient + c, receiver_id, value);
-    }
-  }
 }
 
 static const char *tci_agc_mode_name(int agc) {
@@ -1130,44 +1056,12 @@ static void tci_send_agc_mode(CLIENT *client, int receiver_id) {
   tci_send_text(client, msg);
 }
 
-static void tci_send_agc_mode_value(CLIENT *client, int receiver_id, int agc) {
-  char msg[MAXMSGSIZE];
-  if (receiver_id < 0 || receiver_id >= receivers || receiver_id >= 2 || receiver[receiver_id] == NULL) { return; }
-  snprintf(msg, MAXMSGSIZE, "agc_mode:%d,%s;", receiver_id, tci_agc_mode_name(agc));
-  tci_send_text(client, msg);
-}
-
-static void tci_broadcast_agc_mode_value(int receiver_id, int agc) {
-  if (receiver_id < 0 || receiver_id >= receivers || receiver_id >= 2 || receiver[receiver_id] == NULL) { return; }
-  for (int c = 0; c < TCI_MAX_CLIENTS; c++) {
-    if (tciclient[c].running) {
-      tci_send_agc_mode_value(tciclient + c, receiver_id, agc);
-    }
-  }
-}
-
 static void tci_send_txfreq (CLIENT *client) {
   char msg[MAXMSGSIZE];
   long long f = vfo_get_tx_freq();
   snprintf (msg, MAXMSGSIZE, "tx_frequency:%lld;", f);
   tci_send_text (client, msg);
   client->last_fx = f;
-}
-
-static void tci_broadcast_drive (void) {
-  for (int c = 0; c < TCI_MAX_CLIENTS; c++) {
-    if (tciclient[c].running) {
-      tci_send_drive (tciclient + c);
-    }
-  }
-}
-
-static void tci_broadcast_tune_drive (void) {
-  for (int c = 0; c < TCI_MAX_CLIENTS; c++) {
-    if (tciclient[c].running) {
-      tci_send_tune_drive (tciclient + c);
-    }
-  }
 }
 
 static const char *tci_mode_name (int m) {
@@ -1200,32 +1094,13 @@ static const char *tci_mode_name (int m) {
   }
 }
 
-static void tci_send_mode_value (CLIENT *client, int v, int m) {
-  char msg[MAXMSGSIZE];
+static void tci_send_mode (CLIENT *client, int v) {
+  if (v < 0 || v > receivers) { return; }
   if (client == NULL) { return; }
-  if (v < 0 || v > 1) { return; }
-  if (v >= receivers || receiver[v] == NULL) { return; }
+  char msg[MAXMSGSIZE];
+  int m = vfo[v].mode;
   snprintf (msg, MAXMSGSIZE, "modulation:%d,%s;", v, tci_mode_name (m));
   tci_send_text (client, msg);
-  if (v == 0) {
-    client->last_ma = m;
-  } else {
-    client->last_mb = m;
-  }
-}
-
-static void tci_send_mode (CLIENT *client, int v) {
-  if (v < 0 || v > 1) { return; }
-  tci_send_mode_value (client, v, vfo[v].mode);
-}
-
-static void tci_broadcast_mode_value (int v, int m) {
-  for (int c = 0; c < TCI_MAX_CLIENTS; c++) {
-    if (tciclient[c].running) {
-      tci_send_mode_value (tciclient + c, v, m);
-      tci_send_rx_filter_band (tciclient + c, v);
-    }
-  }
 }
 
 static int tci_parse_mode (const char* mode_str) {
@@ -1247,18 +1122,6 @@ static int tci_parse_mode (const char* mode_str) {
   return -1;
 }
 
-static void tci_set_mode (CLIENT *client, int VfoNr, const char* mode_str) {
-  if (VfoNr < 0 || VfoNr > 1) { return; }
-  int m = tci_parse_mode (mode_str);
-  if (m < 0) {
-    t_print ("TCI%d unknown mode: %s\n", client->seq, mode_str);
-    tci_send_mode (client, VfoNr);
-    return;
-  }
-  vfo_id_mode_changed (VfoNr, m);
-  tci_broadcast_mode_value (VfoNr, m);
-}
-
 static void tci_cmd_rit_enable (CLIENT *client, const TCI_CMD *cmd) {
   int receiver_id;
   if (cmd->argc < 1) { return; }
@@ -1266,10 +1129,9 @@ static void tci_cmd_rit_enable (CLIENT *client, const TCI_CMD *cmd) {
   if (receiver_id < 0 || receiver_id >= receivers || receiver[receiver_id] == NULL) { return; }
   if (cmd->argc >= 2) {
     int state = tci_bool (cmd->argv[1]) ? 1 : 0;
-    vfo_id_rit_onoff(receiver_id, state);
-  } else {
-    tci_send_rit_enable (client, receiver_id);
+    vfo_id_rit_onoff(receiver_id, state); // vfo.rit_enabled is set IMMEDIATELY
   }
+  tci_send_rit_enable (client, receiver_id);
 }
 
 static void tci_cmd_xit_enable (CLIENT *client, const TCI_CMD *cmd) {
@@ -1279,10 +1141,9 @@ static void tci_cmd_xit_enable (CLIENT *client, const TCI_CMD *cmd) {
   if (trx != 0) { return; }
   if (cmd->argc >= 2) {
     int state = tci_bool (cmd->argv[1]) ? 1 : 0;
-    vfo_xit_onoff(state);
-  } else {
-    tci_send_xit_enable (client);
+    vfo_xit_onoff(state); // vfo.xit_enabled is set IMMEDIATELY
   }
+  tci_send_xit_enable (client);
 }
 
 static void tci_cmd_rit_offset (CLIENT *client, const TCI_CMD *cmd) {
@@ -1292,11 +1153,9 @@ static void tci_cmd_rit_offset (CLIENT *client, const TCI_CMD *cmd) {
   if (receiver_id < 0 || receiver_id >= receivers || receiver[receiver_id] == NULL) { return; }
   if (cmd->argc >= 2) {
     long long value = tci_ll (cmd->argv[1], 0);
-    tci_send_rit_offset_value (client, receiver_id, value);
-    vfo_id_rit_value(receiver_id, value);
-  } else {
-    tci_send_rit_offset (client, receiver_id);
+    vfo_id_rit_value(receiver_id, value); // vfo.rit is set IMMEDIATELY
   }
+  tci_send_rit_offset (client, receiver_id);
 }
 
 static void tci_cmd_xit_offset (CLIENT *client, const TCI_CMD *cmd) {
@@ -1306,105 +1165,47 @@ static void tci_cmd_xit_offset (CLIENT *client, const TCI_CMD *cmd) {
   if (trx != 0) { return; }
   if (cmd->argc >= 2) {
     long long value = tci_ll (cmd->argv[1], 0);
-    tci_send_xit_offset_value (client, value);
-    vfo_xit_value(value);
-  } else {
-    tci_send_xit_offset (client);
+    vfo_xit_value(value); // vfo.xit is set IMMEDIATELY
   }
+  tci_send_xit_offset (client);
 }
 
 static void tci_cmd_digl_offset (CLIENT *client, const TCI_CMD *cmd) {
+  // dummy
   tci_send_text (client, "digl_offset:0;");
 }
 
 static void tci_cmd_digu_offset (CLIENT *client, const TCI_CMD *cmd) {
+  // dummy
   tci_send_text (client, "digu_offset:0;");
 }
 
-static int tci_is_bool_arg (const char *s) {
-  return s != NULL && (!g_ascii_strcasecmp (s, "true") ||
-                       !g_ascii_strcasecmp (s, "false"));
-}
-
-static void tci_set_lock_state (CLIENT *client, int receiver_id, int state, int vfo_lock, int channel_id) {
-  int old = locked;
-  locked = state;
-  if (old != state) {
-    tci_broadcast_lock();
-  } else if (vfo_lock) {
-    if (channel_id >= 0) {
-      tci_send_vfo_lock (client, receiver_id, channel_id);
-    } else {
-      tci_send_vfo_locks (client, receiver_id);
-    }
-  } else {
-    tci_send_lock (client, receiver_id);
-  }
-}
-
-static void tci_cmd_lock_common (CLIENT *client, const TCI_CMD *cmd, int vfo_lock) {
-  int receiver_id;
-  int channel_id;
-  if (cmd->argc < 1) {
-    if (vfo_lock) {
-      tci_send_vfo_locks (client, VFO_A);
-    } else {
-      tci_send_lock (client, VFO_A);
-    }
-    return;
-  }
-  receiver_id = tci_int (cmd->argv[0], -1);
-  if (receiver_id < 0 || receiver_id > 1) { return; }
-  if (receiver_id >= receivers) { return; }
-  if (!vfo_lock) {
-    if (cmd->argc >= 2) {
-      tci_set_lock_state (client, receiver_id, tci_bool (cmd->argv[1]), 0, -1);
-    } else {
-      tci_send_lock (client, receiver_id);
-    }
-    return;
-  }
-  if (cmd->argc >= 3) {
-    channel_id = tci_int (cmd->argv[1], -1);
-    if (channel_id < 0 || channel_id > 1) { return; }
-    tci_set_lock_state (client, receiver_id, tci_bool (cmd->argv[2]), 1, channel_id);
-  } else if (cmd->argc == 2) {
-    if (tci_is_bool_arg (cmd->argv[1])) {
-      tci_set_lock_state (client, receiver_id, tci_bool (cmd->argv[1]), 1, -1);
-    } else {
-      channel_id = tci_int (cmd->argv[1], -1);
-      if (channel_id < 0 || channel_id > 1) { return; }
-      tci_send_vfo_lock (client, receiver_id, channel_id);
-    }
-  } else {
-    tci_send_vfo_locks (client, receiver_id);
-  }
-}
-
 static void tci_cmd_lock (CLIENT *client, const TCI_CMD *cmd) {
-  tci_cmd_lock_common (client, cmd, 0);
+  int receiver_id = tci_int (cmd->argv[0], -1);
+  if (receiver_id < 0 || receiver_id >= receivers) { return; }
+  if (cmd->argc >= 2) {
+    locked = tci_bool (cmd->argv[1]);  // locked is set IMMEDIATELY
+  }
+  tci_send_lock (client, receiver_id);
 }
 
 static void tci_cmd_vfo_lock (CLIENT *client, const TCI_CMD *cmd) {
-  tci_cmd_lock_common (client, cmd, 1);
+  int receiver_id = tci_int (cmd->argv[0], -1);
+  if (receiver_id < 0 || receiver_id >= receivers) { return; }
+  if (cmd->argc >= 3) {
+    locked = tci_bool (cmd->argv[2]);  // locked set IMMEDIATELY
+  }
+  tci_send_vfo_locks (client, receiver_id); // report for both channels
 }
 
 static void tci_cmd_split_enable (CLIENT *client, const TCI_CMD *cmd) {
-  int trx;
-  if (cmd->argc < 1) {
-    tci_send_split (client);
-    return;
-  }
-  trx = tci_int (cmd->argv[0], -1);
-  if (trx != 0) {
-    return;
-  }
+  int trx = tci_int (cmd->argv[0], -1);
+  if (trx != 0) { return; }
   if (cmd->argc >= 2) {
     int state = tci_bool (cmd->argv[1]) ? 1 : 0;
-    radio_set_split(state);
-  } else {
-    tci_send_split (client);
+    radio_set_split(state); // if tx exists, split is set immediately
   }
+  tci_send_split (client);
 }
 
 static void tci_send_trx_count (CLIENT *client) {
@@ -1461,16 +1262,14 @@ static int tci_radio_clear_mox(gpointer data) {
   client->tx_audio_enabled = 0;
   client->last_trx = 0;
   client->tci_clearmox_timer = 0;
-  radio_set_mox(0);
-  //
-  // If the radio is remote, then we have to wait until the server
-  // acknowledges that it went RX. Only thereafter we can do tci_send_mox.
-  // Wait max. 350 msec, and allow "other" GTK tasks in the mean-time.
-  //
-  for (int i = 0; i < 35; i++) {
-    if (!radio_is_transmitting()) { break; }
-    g_main_context_iteration(NULL, 0);
-    usleep(10000);
+  radio_set_mox(0);  // effect DELAYED in pihpsdr client
+  if (radio_is_remote) {
+    // wait up to 500 msec for the state change to become effective
+    for (int i = 0; i < 50; i++) {
+      if (mox == 0) { break; }
+      g_main_context_iteration(NULL, 0);
+      usleep(10000);
+   }
   }
   tci_send_mox(client);
   tci_update_audio_global();
@@ -1535,17 +1334,14 @@ static void tci_cmd_trx (CLIENT *client, const TCI_CMD *cmd) {
           tci_send_text (client, "audio_start:0;");
         }
         client->last_trx = 1;
-        radio_set_mox(1);
-        //
-        // If the radio is remote, we have only sent "MOX" to the server
-        // but the client goes TX only if the server has completed the transition,
-        // and only then we can do tci_send_mox.
-        // Wait max. 350 msec, and allow "other" GTK tasks in the mean-time.
-        //
-        for (int i = 0; i < 35; i++) {
-          if (radio_is_transmitting()) { break; }
-          g_main_context_iteration(NULL, 0);
-          usleep(10000);
+        radio_set_mox(1);  // effect DELAYED in pihpsdr client
+        if (radio_is_remote) {
+          // wait up to 500 msec for the state change to become effective
+          for (int i = 0; i < 50; i++) {
+            if (mox == 1) { break; }
+            g_main_context_iteration(NULL, 0);
+            usleep(10000);
+         }
         }
         tci_send_mox (client);
         tci_update_audio_global();
@@ -1574,6 +1370,7 @@ static void tci_cmd_tune (CLIENT *client, const TCI_CMD *cmd) {
       return;
     }
   }
+  if (!transmitter) { return; }
   if (cmd->argc >= 2) {
     //
     // If no client "owns" the TX and this one wants to go TX, make it owner
@@ -1590,23 +1387,24 @@ static void tci_cmd_tune (CLIENT *client, const TCI_CMD *cmd) {
     if (client->tx_owner) {
       int state = tci_bool (cmd->argv[1]);
       radio_set_tune(state);
-    } else {
-      tci_send_tune (client);
-      tci_send_mox (client);
+      if (radio_is_remote) {
+        for (int i = 0; i < 50; i++) {
+          if (transmitter->tune  == state) { break; }
+          g_main_context_iteration(NULL, 0);
+          usleep(10000);
+       }
+      }
     }
-  } else {
-    tci_send_tune (client);
   }
+  tci_send_tune (client);
 }
 
 static void tci_cmd_mute (CLIENT *client, const TCI_CMD *cmd) {
   if (cmd->argc >= 1) {
     int state = tci_bool (cmd->argv[0]) ? 1 : 0;
-    active_receiver->mute_radio = state;
-    tci_broadcast_mute_state (state);
-  } else {
-    tci_send_mute (client);
+    active_receiver->mute_radio = state;  // valid IMMEDIATELY
   }
+  tci_send_mute (client);
 }
 
 static void tci_cmd_rx_mute (CLIENT *client, const TCI_CMD *cmd) {
@@ -1616,10 +1414,9 @@ static void tci_cmd_rx_mute (CLIENT *client, const TCI_CMD *cmd) {
   }
   if (cmd->argc >= 2) {
     int state = tci_bool (cmd->argv[1]) ? 1 : 0;
-    tci_broadcast_rx_mute_state (receiver_id, state);
-  } else {
-    tci_send_rx_mute (client, receiver_id);
+    receiver[receiver_id]->mute_radio = state;  // valid IMMEDIATELY
   }
+  tci_send_rx_mute (client, receiver_id);
 }
 
 static void tci_cmd_rx_apf_enable (CLIENT *client, const TCI_CMD *cmd) {
@@ -1629,10 +1426,9 @@ static void tci_cmd_rx_apf_enable (CLIENT *client, const TCI_CMD *cmd) {
   }
   if (cmd->argc >= 2) {
     int state = tci_bool(cmd->argv[1]) ? 1 : 0;
-    vfo[receiver_id].cwAudioPeakFilter = state;
-  } else {
-    tci_send_rx_apf_enable(client, receiver_id);
+    vfo[receiver_id].cwAudioPeakFilter = state; // valid IMMEDIATELY
   }
+  tci_send_rx_apf_enable(client, receiver_id);
 }
 
 static void tci_cmd_rx_nb_enable (CLIENT *client, const TCI_CMD *cmd) {
@@ -1641,11 +1437,10 @@ static void tci_cmd_rx_nb_enable (CLIENT *client, const TCI_CMD *cmd) {
     return;
   }
   if (cmd->argc >= 2) {
-    receiver[receiver_id]->nb = tci_bool(cmd->argv[1]) ? 1 : 0;
+    receiver[receiver_id]->nb = tci_bool(cmd->argv[1]) ? 1 : 0; // valid IMMEDIATELY
     rx_set_noise(receiver[receiver_id]);
-  } else {
-    tci_send_rx_nb_enable(client, receiver_id);
   }
+  tci_send_rx_nb_enable(client, receiver_id);
 }
 
 static void tci_cmd_rx_anf_enable (CLIENT *client, const TCI_CMD *cmd) {
@@ -1654,11 +1449,10 @@ static void tci_cmd_rx_anf_enable (CLIENT *client, const TCI_CMD *cmd) {
     return;
   }
   if (cmd->argc >= 2) {
-    receiver[receiver_id]->anf = tci_bool(cmd->argv[1]) ? 1 : 0;
+    receiver[receiver_id]->anf = tci_bool(cmd->argv[1]) ? 1 : 0; // valid IMMEDIATELY
     rx_set_noise(receiver[receiver_id]);
-  } else {
-    tci_send_rx_anf_enable(client, receiver_id);
   }
+  tci_send_rx_anf_enable(client, receiver_id);
 }
 
 static void tci_cmd_rx_nf_enable (CLIENT *client, const TCI_CMD *cmd) {
@@ -1666,12 +1460,8 @@ static void tci_cmd_rx_nf_enable (CLIENT *client, const TCI_CMD *cmd) {
   if (receiver_id < 0 || receiver_id >= receivers || receiver_id >= 2 || receiver[receiver_id] == NULL) {
     return;
   }
-  if (cmd->argc >= 2) {
-    int state = tci_bool(cmd->argv[1]) ? 1 : 0;
-    tci_send_rx_nf_enable_value(client, receiver_id, state);
-  } else {
-    tci_send_rx_nf_enable(client, receiver_id);
-  }
+  // dummy
+  tci_send_rx_nf_enable(client, receiver_id);
 }
 
 static void tci_cmd_rx_bin_enable (CLIENT *client, const TCI_CMD *cmd) {
@@ -1681,11 +1471,9 @@ static void tci_cmd_rx_bin_enable (CLIENT *client, const TCI_CMD *cmd) {
   }
   if (cmd->argc >= 2) {
     int state = tci_bool(cmd->argv[1]) ? 1 : 0;
-    receiver[receiver_id]->binaural = state;
-    tci_send_rx_bin_enable_value(client, receiver_id, state);
-  } else {
-    tci_send_rx_bin_enable(client, receiver_id);
+    receiver[receiver_id]->binaural = state; // valid IMMEDIATELY
   }
+  tci_send_rx_bin_enable(client, receiver_id);
 }
 
 static void tci_cmd_rx_nr_enable (CLIENT *client, const TCI_CMD *cmd) {
@@ -1715,12 +1503,11 @@ static void tci_cmd_rx_nr_enable (CLIENT *client, const TCI_CMD *cmd) {
       state = 0;
     }
     if (rx->nr != state) {
-      rx->nr = state;
+      rx->nr = state; // valid IMMEDIATELY
       rx_set_noise(rx);
     }
-  } else {
-    tci_send_rx_nr_enable(client, receiver_id);
   }
+  tci_send_rx_nr_enable(client, receiver_id);
 }
 
 static void tci_cmd_volume (CLIENT *client, const TCI_CMD *cmd) {
@@ -1728,13 +1515,11 @@ static void tci_cmd_volume (CLIENT *client, const TCI_CMD *cmd) {
     double volume = tci_clamp_double(tci_double(cmd->argv[0], 0.0), -40.0, 0.0);
     if (active_receiver != NULL && active_receiver->id >= 0 && active_receiver->id < receivers && active_receiver->id < 2) {
       suppress_popup_sliders++;
-      radio_set_af_gain(0, volume);
+      radio_set_af_gain(0, volume);  // takes effect IMMEDIATELY
       suppress_popup_sliders--;
-      tci_send_volume_value (client, volume);
     }
-  } else {
-    tci_send_volume (client);
   }
+  tci_send_volume (client);
 }
 
 static void tci_cmd_rx_volume (CLIENT *client, const TCI_CMD *cmd) {
@@ -1749,12 +1534,10 @@ static void tci_cmd_rx_volume (CLIENT *client, const TCI_CMD *cmd) {
   if (cmd->argc >= 3) {
     double volume = tci_clamp_double(tci_double(cmd->argv[2], 0.0), -40.0, 0.0);
     suppress_popup_sliders++;
-    radio_set_af_gain(receiver_id, volume);
+    radio_set_af_gain(receiver_id, volume); // valid IMMEDIATELY
     suppress_popup_sliders--;
-    tci_send_rx_volume_value (client, receiver_id, channel, volume);
-  } else {
-    tci_send_rx_volume (client, receiver_id, channel);
   }
+  tci_send_rx_volume (client, receiver_id, channel);
 }
 
 static void tci_cmd_agc_gain (CLIENT *client, const TCI_CMD *cmd) {
@@ -1765,12 +1548,10 @@ static void tci_cmd_agc_gain (CLIENT *client, const TCI_CMD *cmd) {
   if (cmd->argc >= 2) {
     double value = tci_clamp_double(tci_double(cmd->argv[1], receiver[receiver_id]->agc_gain), -20.0, 120.0);
     suppress_popup_sliders++;
-    radio_set_agc_gain(receiver_id, value);
+    radio_set_agc_gain(receiver_id, value); // valid IMMEDIATELY
     suppress_popup_sliders--;
-    tci_broadcast_agc_gain_value (receiver_id, value);
-  } else {
-    tci_send_agc_gain (client, receiver_id);
   }
+  tci_send_agc_gain (client, receiver_id);
 }
 
 static void tci_cmd_agc_mode (CLIENT *client, const TCI_CMD *cmd) {
@@ -1783,13 +1564,11 @@ static void tci_cmd_agc_mode (CLIENT *client, const TCI_CMD *cmd) {
     if (agc < 0 || agc >= AGC_LAST) {
       return;
     }
-    receiver[receiver_id]->agc = agc;
+    receiver[receiver_id]->agc = agc; // valid IMMEDIATELY
     rx_set_agc(receiver[receiver_id]);
     g_idle_add(ext_vfo_update, NULL);
-    tci_broadcast_agc_mode_value(receiver_id, agc);
-  } else {
-    tci_send_agc_mode(client, receiver_id);
   }
+  tci_send_agc_mode(client, receiver_id);
 }
 
 static void tci_cmd_sql_enable (CLIENT *client, const TCI_CMD *cmd) {
@@ -1799,13 +1578,11 @@ static void tci_cmd_sql_enable (CLIENT *client, const TCI_CMD *cmd) {
   }
   if (cmd->argc >= 2) {
     int state = tci_bool(cmd->argv[1]) ? 1 : 0;
-    tci_send_sql_enable_value(client, receiver_id, state);
     ++suppress_popup_sliders;
-    radio_set_squelch_enable(receiver_id, state);
+    radio_set_squelch_enable(receiver_id, state); // valid IMMEDIATELY
     --suppress_popup_sliders;
-  } else {
-    tci_send_sql_enable(client, receiver_id);
   }
+  tci_send_sql_enable(client, receiver_id);
 }
 
 static void tci_cmd_sql_level (CLIENT *client, const TCI_CMD *cmd) {
@@ -1821,7 +1598,7 @@ static void tci_cmd_sql_level (CLIENT *client, const TCI_CMD *cmd) {
     // Apply value
     //
     ++suppress_popup_sliders;
-    radio_set_squelch(receiver_id, conv_sql_tci_to_pi(tci_db));
+    radio_set_squelch(receiver_id, conv_sql_tci_to_pi(tci_db)); // valid IMMEDIATELY
     --suppress_popup_sliders;
   }
   tci_send_sql_level(client, receiver_id);
@@ -1980,20 +1757,30 @@ static void tci_cmd_audio_stop (CLIENT *client, const TCI_CMD *cmd) {
 
 static void tci_cmd_modulation (CLIENT *client, const TCI_CMD *cmd) {
   int VfoNr = tci_int (cmd->argv[0], 0);
+  if (VfoNr < 0 || VfoNr > 1) { return; }
   if (cmd->argc >= 2) {
-    tci_set_mode (client, VfoNr, cmd->argv[1]);
-  } else {
-    tci_send_mode (client, VfoNr);
+    int m = tci_parse_mode (cmd->argv[1]);
+    if (m >=0 ) {
+      vfo_id_mode_changed (VfoNr, m); // effect DELAYED in pihpsdr client
+      if (radio_is_remote) {
+        // wait up to 500 msec for the state change to become effective
+        for (int i = 0; i < 50; i++) {
+          if (vfo[VfoNr].mode  == m) { break; }
+          g_main_context_iteration(NULL, 0);
+          usleep(10000);
+       }
+      }
+    }
   }
+  tci_send_mode (client, VfoNr);
 }
 
 static void tci_cmd_dds (CLIENT *client, const TCI_CMD *cmd) {
   int VfoNr = tci_int (cmd->argv[0], 0);
   if (cmd->argc >= 2) {
     tci_set_dds (client, VfoNr, tci_ll (cmd->argv[1], 0));
-  } else {
-    tci_send_dds (client, VfoNr);
   }
+  tci_send_dds (client, VfoNr);
 }
 
 static void tci_cmd_vfo (CLIENT *client, const TCI_CMD *cmd) {
@@ -2001,19 +1788,13 @@ static void tci_cmd_vfo (CLIENT *client, const TCI_CMD *cmd) {
   int Ch = tci_int (cmd->argv[1], 0);
   if (cmd->argc >= 3) {
     tci_set_vfo (client, VfoNr, Ch, tci_ll (cmd->argv[2], 0));
-  } else {
-    tci_send_vfo (client, VfoNr, Ch);
   }
-}
-
-static void tci_cmd_rx_smeter (CLIENT *client, const TCI_CMD *cmd) {
-  tci_send_smeter (client, tci_int (cmd->argv[0], 0));
+  tci_send_vfo (client, VfoNr, Ch);
 }
 
 static void tci_cmd_drive (CLIENT *client, const TCI_CMD *cmd) {
   int trx;
   int value;
-  int changed = 0;
   if (cmd->argc >= 1) {
     trx = tci_int (cmd->argv[0], -1);
     if (trx != 0) {
@@ -2028,22 +1809,16 @@ static void tci_cmd_drive (CLIENT *client, const TCI_CMD *cmd) {
         value = 100;
       }
       suppress_popup_sliders++;
-      radio_set_drive (value);
+      radio_set_drive (value); // effective IMMEDIATELY
       suppress_popup_sliders--;
-      changed = 1;
     }
   }
-  if (changed) {
-    tci_broadcast_drive();
-  } else {
-    tci_send_drive (client);
-  }
+  tci_send_drive (client);
 }
 
 static void tci_cmd_tune_drive (CLIENT *client, const TCI_CMD *cmd) {
   int trx;
   int value;
-  int changed = 0;
   if (cmd->argc >= 1) {
     trx = tci_int (cmd->argv[0], -1);
     if (trx != 0) {
@@ -2058,19 +1833,14 @@ static void tci_cmd_tune_drive (CLIENT *client, const TCI_CMD *cmd) {
         value = 100;
       }
       if (transmitter != NULL) {
-        transmitter->tune_drive = value;
+        transmitter->tune_drive = value; // valid IMMEDIATELY
         if (transmitter != NULL && transmitter->tune_use_drive) {
           transmitter->tune_use_drive = 0;
         }
-        changed = 1;
       }
     }
   }
-  if (changed) {
-    tci_broadcast_tune_drive();
-  } else {
-    tci_send_tune_drive (client);
-  }
+  tci_send_tune_drive (client);
 }
 
 static void tci_cmd_rx_filter_band (CLIENT *client, const TCI_CMD *cmd) {
@@ -2081,11 +1851,9 @@ static void tci_cmd_rx_filter_band (CLIENT *client, const TCI_CMD *cmd) {
   if (cmd->argc >= 3) {
     int low = tci_int (cmd->argv[1], 0);
     int high = tci_int (cmd->argv[2], 0);
-    filter_edges_changed(receiver_id, low, high);
-    tci_broadcast_rx_filter_band (receiver_id);
-  } else {
-    tci_send_rx_filter_band (client, receiver_id);
+    filter_edges_changed(receiver_id, low, high); // effective IMMEDIATELY
   }
+  tci_send_rx_filter_band (client, receiver_id);
 }
 
 
@@ -2199,7 +1967,6 @@ static void tci_cmd_cw_msg(CLIENT *client, const TCI_CMD *cmd) {
   char *suffix = NULL;
   GString *prefix_text;
   int repeat = 1;
-  int queued = 0;
   if (cmd->argc == 1 && cmd->argv[0] != NULL) {
     //
     // cw_msg:CALL;  just updates the call sign
@@ -2225,7 +1992,7 @@ static void tci_cmd_cw_msg(CLIENT *client, const TCI_CMD *cmd) {
     g_free(callsign);
     return;
   }
-  if (cmd->argc < 4 || cmd->argv[1] == NULL || cmd->argv[2] == NULL || cmd->argv[3] == NULL) {
+  if (cmd->argc < 4 || cmd->argv[1] == NULL || cmd->argv[2] == NULL || cmd->argv[3] == NULL || !client->tx_owner) {
     return;
   }
   prefix = tci_cw_decode_text(cmd->argv[1]);
@@ -2255,7 +2022,8 @@ static void tci_cmd_cw_msg(CLIENT *client, const TCI_CMD *cmd) {
     g_string_append_c(prefix_text, ' ');
     rigctl_queue_cw_string(prefix_text->str);
   } else {
-    queued = tci_cw_msg_queue_next();
+    // strange. shouldn't this be sent in either case?
+    tci_cw_msg_queue_next(client);
   }
   g_string_free(prefix_text, TRUE);
   g_free(prefix);
@@ -2309,7 +2077,7 @@ static void tci_cmd_cw_macros_speed_down(CLIENT *client, const TCI_CMD *cmd) {
 static void tci_cmd_cw_macros (CLIENT *client, const TCI_CMD *cmd) {
   GString *raw;
   char *decoded;
-  if (cmd->argc < 2 || cmd->argv[1] == NULL) {
+  if (cmd->argc < 2 || cmd->argv[1] == NULL || client == NULL || !client->tx_owner) {
     return;
   }
   raw = g_string_new(cmd->argv[1]);
@@ -2329,21 +2097,64 @@ static void tci_cmd_cw_macros (CLIENT *client, const TCI_CMD *cmd) {
 }
 
 static void tci_cmd_cw_macros_stop (CLIENT *client, const TCI_CMD *cmd) {
+  if (client == NULL || !client->tx_owner) { return; }
   rigctl_purge_cw();
   tci_cw_msg_reset_state();
 }
 
 static void tci_cmd_cw_terminal (CLIENT *client, const TCI_CMD *cmd) {
   int enabled;
-  if (cmd->argc < 1 || cmd->argv[0] == NULL) {
+  if (cmd->argc < 1 || cmd->argv[0] == NULL || client == NULL) {
     return;
   }
   enabled = g_ascii_strcasecmp(cmd->argv[0], "true") == 0 || strcmp(cmd->argv[0], "1") == 0;
-  if (enabled) {
+  if (enabled && client->tx_owner) {
     tci_send_text(client, "cw_terminal:true;");
   } else {
     tci_send_text(client, "cw_terminal:false;");
   }
+}
+
+static void tci_send_rx (CLIENT *client, int v) {
+  //
+  // Send S-meter reading.
+  // ATTENTION: in some locales, %f sends a comma instead of a decimal
+  //            point and this is a desaster. Therefore we fake a
+  //            floating point number of the form xxx.0
+  //
+  char msg[MAXMSGSIZE];
+  int lvl;
+  if (v < 0 || v > 1) { return; }
+  if (v >= receivers || receiver[v] == NULL) { return; }
+  lvl = (int) (receiver[v]->rxlvl - 0.5);
+  snprintf (msg, MAXMSGSIZE, "rx_channel_sensors:%d,0,%d.0;", v, lvl);
+  tci_send_text (client, msg);
+  snprintf (msg, MAXMSGSIZE, "rx_channel_sensors:%d,1,%d.0;", v, lvl);
+  tci_send_text (client, msg);
+}
+
+static void tci_send_smeter (CLIENT *client, int v) {
+  //
+  // UNDOCUMENTED in the TCI protocol, but MLDX sends this
+  // ATTENTION: in some countries, %f sends a comma instead of a decimal
+  //            point and this is a desaster. Therefore we fake a
+  //            floating point number.
+  //
+  char msg[MAXMSGSIZE];
+  int lvl;
+  if (v < 0 || v > 1) { return; }
+  if (v >= receivers || receiver[v] == NULL) { return; }
+  lvl = (int) (receiver[v]->rxlvl - 0.5);
+  // snprintf(msg, MAXMSGSIZE, "rx_smeter:%d,0,%d.0;",v,lvl);
+  // tci_send_text(client, msg);
+  // snprintf(msg, MAXMSGSIZE, "rx_smeter:%d,1,%d.0;",v,lvl);
+  // tci_send_text(client, msg);
+  snprintf (msg, MAXMSGSIZE, "rx_sensors:%d,%d.0;", v, lvl);
+  tci_send_text (client, msg);
+}
+
+static void tci_cmd_rx_smeter (CLIENT *client, const TCI_CMD *cmd) {
+  tci_send_smeter (client, tci_int (cmd->argv[0], 0));
 }
 
 static void tci_cmd_stop (CLIENT *client, const TCI_CMD *cmd) {
@@ -2460,66 +2271,39 @@ static void tci_handle_text (CLIENT *client, char* msg) {
   if (rigctl_debug) { t_print ("TCI%d unimplemented command: %s\n", client->seq, cmd.cmd ? cmd.cmd : "(null)"); }
 }
 
-static void tci_send_smeter (CLIENT *client, int v) {
-  //
-  // UNDOCUMENTED in the TCI protocol, but MLDX sends this
-  // ATTENTION: in some countries, %f sends a comma instead of a decimal
-  //            point and this is a desaster. Therefore we fake a
-  //            floating point number.
-  //
-  char msg[MAXMSGSIZE];
-  int lvl;
-  if (v < 0 || v > 1) { return; }
-  if (v >= receivers || receiver[v] == NULL) { return; }
-  lvl = (int) (receiver[v]->rxlvl - 0.5);
-  // snprintf(msg, MAXMSGSIZE, "rx_smeter:%d,0,%d.0;",v,lvl);
-  // tci_send_text(client, msg);
-  // snprintf(msg, MAXMSGSIZE, "rx_smeter:%d,1,%d.0;",v,lvl);
-  // tci_send_text(client, msg);
-  snprintf (msg, MAXMSGSIZE, "rx_sensors:%d,%d.0;", v, lvl);
-  tci_send_text (client, msg);
-}
-
-static void tci_send_rx (CLIENT *client, int v) {
-  //
-  // Send S-meter reading.
-  // ATTENTION: in some countries, %f sends a comma instead of a decimal
-  //            point and this is a desaster. Therefore we fake a
-  //            floating point number.
-  //
-  char msg[MAXMSGSIZE];
-  int lvl;
-  if (v < 0 || v > 1) { return; }
-  if (v >= receivers || receiver[v] == NULL) { return; }
-  lvl = (int) (receiver[v]->rxlvl - 0.5);
-  snprintf (msg, MAXMSGSIZE, "rx_channel_sensors:%d,0,%d.0;", v, lvl);
-  tci_send_text (client, msg);
-  snprintf (msg, MAXMSGSIZE, "rx_channel_sensors:%d,1,%d.0;", v, lvl);
-  tci_send_text (client, msg);
-}
-
+/////////////////////////////////////////////////////////////////////
+// TCI reporter
+// ------------
+//
+// This function is called every 200 msec and reports things that have changed
+// to all clients.
+//
+// It also reports (if requested) sensor readings every second
+//
+//
+// In any case, every 15 seconds a PING packet is sent
+//
+/////////////////////////////////////////////////////////////////////
 static gboolean tci_reporter (gpointer data) {
-  //
-  // This function is called repeatedly as long as the client  runs
-  //
   CLIENT *client = (CLIENT*) data;
   if (!client->running) {
     client->tci_timer = 0;
     return G_SOURCE_REMOVE;
   }
-  if (++ (client->count) >= 30) {
+  if (++ (client->count) >= 75) {
+    // one tick each 200 msec, count reaches 75 after 15 sec
     client->count = 0;
-    (void) tci_queue_frame (client, opPING, NULL, 0);
+    tci_queue_frame (client, opPING, NULL, 0);
   }
   //
   // Periodically send
-  // - TX frequency        (if changed, every 500 msec)
-  // - Split status        (if changed, every 500 msec)
-  // - MOX status          (if changed, every 500 msec)
+  // - TX frequency        (if changed, upon each invocation)
+  // - Split status        (if changed, upon each invocation)
+  // - MOX status          (if changed, upon each invocation)
   // - RX sensors          (if requested by client, once per second, ignoring rxsensors_ms)
   // - TX sensors          (if requested by client, once per second, ignoring txsensors_ms)
-  // - VFO A/B frequencies (if changed, every 500 msec)
-  // - VFO A/B modes       (if changed, every 500 msec)
+  // - VFO A/B frequencies (if changed, upon each invocation)
+  // - VFO A/B modes       (if changed, upon each invocation)
   //
   long long fx = vfo_get_tx_freq();
   if (fx != client->last_fx) {
@@ -2529,23 +2313,24 @@ static gboolean tci_reporter (gpointer data) {
   int mx = radio_is_transmitting();
   if (sp != client->last_split) {
     tci_send_split (client);
+    client->last_split = sp;
   }
-  if (mx != client->last_mox) {
-    tci_send_mox (client);
+  if (transmitter) {
+    if (mx != client->last_mox) {
+      tci_send_mox (client);
+    }
   }
-  if (client->rxsensor && (client->count & 1)) {
-    tci_send_rx (client, 0);
-    tci_send_rx (client, 1);
-  }
-  if (client->txsensor && (client->count & 1)) {
-    tci_send_tx_sensors(client);
-  }
-  if (receivers > 0 && client->rxsensor && (client->count & 1)) {
-    if (receivers == 1) {
+  if (client->count % 5 == 0) {
+    if (client->rxsensor) {
+      tci_send_rx (client, 0);
       tci_send_smeter (client, 0);
-    } else {
-      tci_send_smeter (client, 0);
-      tci_send_smeter (client, 1);
+      if (receivers > 1) {
+        tci_send_rx (client, 1);
+        tci_send_smeter (client, 1);
+      }
+    }
+    if (transmitter && client->txsensor) {
+      tci_send_tx_sensors(client);
     }
   }
   //
@@ -2570,12 +2355,12 @@ static gboolean tci_reporter (gpointer data) {
   if (ma  != client->last_ma) {
     tci_send_mode (client, 0);
     tci_send_rx_filter_band (client, 0);
+    client->last_ma = ma;
   }
   if (mb  != client->last_mb) {
     if (receivers > 1) {
       tci_send_mode (client, 1);
       tci_send_rx_filter_band (client, 1);
-    } else {
       client->last_mb = mb;
     }
   }
@@ -2632,6 +2417,9 @@ static int tci_init_client (int fd) {
   return -1;
 }
 
+//
+// handle incoming TCI packet (command, ping, pong)
+//
 static int tci_process_ws_payload (gpointer data) {
   PAYLOAD *load = (PAYLOAD *) data;
   switch (load->type) {
@@ -2643,7 +2431,7 @@ static int tci_process_ws_payload (gpointer data) {
     break;
   case opPING:
     if (rigctl_debug) { t_print ("TCI%d PING rcvd\n", load->client->seq); }
-    (void) tci_queue_frame (load->client, opPONG, NULL, 0);
+    tci_queue_frame (load->client, opPONG, NULL, 0);
     break;
   case opCLOSE:
     if (rigctl_debug) { t_print ("TCI%d CLOSE rcvd\n", load->client->seq); }
@@ -2668,6 +2456,9 @@ static int tci_process_ws_payload (gpointer data) {
   return G_SOURCE_REMOVE;
 }
 
+//
+// Send LOTS of data to the client upon initial connection
+//
 static void tci_send_initial_state (CLIENT *client) {
   //
   // Send initial state info to client
@@ -2840,6 +2631,9 @@ static int tci_lws_write_queued (CLIENT *client) {
   return 0;
 }
 
+//
+// WebSockets main callback
+//
 static int tci_lws_callback (struct lws *wsi, enum lws_callback_reasons reason,
                              void *user, void *in, size_t len) {
   int *slot = (int *)user;
@@ -2870,7 +2664,7 @@ static int tci_lws_callback (struct lws *wsi, enum lws_callback_reasons reason,
       g_idle_add (ext_vfo_update, NULL);
       tciclient[c].initial_sent = 0;
       lws_callback_on_writable (wsi);
-      tciclient[c].tci_timer = g_timeout_add (500, tci_reporter, tciclient + c);
+      tciclient[c].tci_timer = g_timeout_add (200, tci_reporter, tciclient + c);
     } else {
       t_print ("%s: could not start client\n", __func__);
     }
@@ -2997,6 +2791,10 @@ static int tci_lws_callback (struct lws *wsi, enum lws_callback_reasons reason,
   return 0;
 }
 
+//
+// This thread repeatedly (as long as TCI is running) calls
+// LWS callbacks as required.
+//
 static gpointer tci_lws_server (gpointer data) {
   signal (SIGPIPE, SIG_IGN);
   while (tci_running) {
@@ -3024,6 +2822,10 @@ static gpointer tci_lws_server (gpointer data) {
   return NULL;
 }
 
+//
+// return TRUE if there is a least one client
+// connected and running
+//
 static int tci_has_clients(void) {
   int ret = 0;
   for (int c = 0; c < TCI_MAX_CLIENTS; c++) {
@@ -3045,6 +2847,7 @@ static int tci_has_clients(void) {
 // Send a TCI chrono frame to a valid client
 // Valid means, the client is running, owns the TX and has TCI audio enabled
 //
+//////////////////////////////////////////////////////////////////////////////////
 void tci_send_chrono_frame() {
   for (int c = 0; c < TCI_MAX_CLIENTS; c++) {
     if (tciclient[c].running && tciclient[c].tx_audio_enabled && tciclient[c].tx_owner) {
@@ -3062,11 +2865,13 @@ static const struct lws_protocols tci_lws_protocols[] = {
   LWS_PROTOCOL_LIST_TERM
 };
 
+///////////////////////////////////////////////////////////////////////////////
 //
 // Launch TCI system. Called upon program start if TCI is
 // enabled in the props file, and from the CAT/TCI menu
 // if TCI is enabled there.
 //
+///////////////////////////////////////////////////////////////////////////////
 int launch_tci (void) {
   t_print ("---- LAUNCHING TCI LWS SERVER ----\n");
   //
@@ -3108,10 +2913,12 @@ int launch_tci (void) {
   tci_server_thread_id = g_thread_new ("tci lws server", tci_lws_server, NULL);
   return 0;
 }
+///////////////////////////////////////////////////////////////////////////////
 //
 // Shut down TCI system. Called from CAT/TCI menu and from
 // radio_stop_program().
 //
+///////////////////////////////////////////////////////////////////////////////
 void shutdown_tci (void) {
   t_print ("%s\n", __func__);
   if (tci_tx_chrono_timer_id != 0) {
@@ -3132,7 +2939,7 @@ void shutdown_tci (void) {
   tci_running = 0;
   for (int c = 0; c < TCI_MAX_CLIENTS; c++) {
     if (tciclient[c].wsi != NULL) {
-      (void) tci_queue_frame(tciclient + c, opTEXT, "stop;", 0);
+      tci_queue_frame(tciclient + c, opTEXT, "stop;", 0);
       lws_set_timeout(tciclient[c].wsi, PENDING_TIMEOUT_CLOSE_SEND, LWS_TO_KILL_ASYNC);
     }
   }

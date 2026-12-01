@@ -296,7 +296,7 @@ static void activate_pihpsdr(GtkApplication *app, gpointer data) {
 }
 
 #ifdef __APPLE__
-void check_ethernet_interfaces() {
+static void check_ethernet_interfaces() {
   //
   // The sole purpose of this is to test MacOS TCC allowance
   // for "local network access" early on startup. So this is
