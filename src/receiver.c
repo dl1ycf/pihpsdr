@@ -1907,7 +1907,6 @@ void rx_set_cw_peak(const RECEIVER *rx, int apf, double freq) {
   //    4     | BiQuad      (IIR)
   //
   // We only use a fraction of the width of the main IF filter, but limit this
- // from below to 25 Hz for the BiQuad (IIR) and to 15 Hz for the other (FIR) filters.
   //
   if (apf > 0) {
     double width, gain;
@@ -1922,25 +1921,25 @@ void rx_set_cw_peak(const RECEIVER *rx, int apf, double freq) {
     case 1:
       // Double pole
       width = 0.19 * (rx->filter_high - rx->filter_low);
-      if (width < 15.0) { width = 15.0; }   // Do not go below 15 Hz
+      if (width < 20.0) { width = 20.0; }
       gain = 2.00;
       break;
     case 2:
-      // Gaussian
+      // Matched
       width = 0.27 * (rx->filter_high - rx->filter_low);
-      if (width < 15.0) { width = 15.0; }   // Do not go below 15 Hz
+      if (width < 15.0) { width = 15.0; }
       gain = 1.41;
       break;
     case 3:
-      // Matched
+      // Gaussian
       width = 0.26 * (rx->filter_high - rx->filter_low);
-      if (width < 15.0) { width = 15.0; }   // Do not go below 15 Hz
+      if (width < 15.0) { width = 15.0; }
       gain = 1.41;
       break;
     case 4:
       // BiQuad
       width = 0.175 * (rx->filter_high - rx->filter_low);
-      if (width < 25.0) { width = 25.0; }   // Do not go below 25 Hz to avoid ringing
+      if (width < 25.0) { width = 25.0; }
       gain = 1.41;
       break;
     default:
