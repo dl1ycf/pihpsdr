@@ -2889,7 +2889,7 @@ static void div_digital_solve(const struct div_context *ctx, int klo, int khi) {
     double db = 0.0;
     int ok = 0;
 
-    if (nnoise >= DIV_OCC_MIN_BINS && r00 > 0.0 && r11 > 0.0 && sig_xx > 0.0) {
+    if (nnoise >= DIV_OCC_MIN_BINS && r00 > 0.0 && r11 > 0.0 && sig_xx > 0.0) {  // sig_xx is known to be positive
       const double hr = (sig_xy_re * sig_xy_re + sig_xy_im * sig_xy_im)
                         / (sig_xx * sig_xx);
 

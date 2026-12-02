@@ -3616,6 +3616,15 @@ static gboolean eventbox_callback(GtkWidget *widget, GdkEvent *event, gpointer d
   return TRUE;
 }
 
+/////////////////////////////////////////////////////////////////////////////////////////////////////////
+//
+// GTK exensions:
+// my_combo_attach()
+// my_scroll_cb()
+// my_range_value_as_int()
+//
+/////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 //
 // This function has to be called instead of "gtk_grid_attach" for ComboBoxes.
 // Basically, it creates an EventBox and puts the ComboBox therein,
@@ -3634,6 +3643,66 @@ void my_combo_attach(GtkGrid *grid, GtkWidget *combo, int row, int col, int span
   } else {
     gtk_grid_attach(GTK_GRID(grid), combo, row, col, spanrow, spancol);
   }
+}
+
+//
+// On MacOS (at least), a mouse scroll wheel may generate "ticks" with
+// a large delta via issuing GDK_SCROLL_SMOOTH events.
+// This function can be connected to a "scroll-event" signal and
+// replaces the "normal" handler, such that "smooth" scroll events
+// use one step increment per tick. The "set_value" calls then trigger
+// the "value-changed" signal for the widget.
+//
+gboolean my_scroll_cb(GtkWidget *w, GdkEventScroll *ev, gpointer data) {
+  GtkAdjustment *adj = gtk_range_get_adjustment(GTK_RANGE(w));
+  double step = gtk_adjustment_get_step_increment(adj);
+  double value = gtk_adjustment_get_value(adj);
+
+  if (ev->direction == GDK_SCROLL_UP || ev->direction == GDK_SCROLL_DOWN) {
+    gtk_adjustment_set_value(adj, value + step);
+    return TRUE; // signal handling finished.
+  } else if (ev->direction == GDK_SCROLL_DOWN || ev->direction == GDK_SCROLL_LEFT) {
+    gtk_adjustment_set_value(adj, value - step);
+    return TRUE; // signal handling finished
+  } else if (ev->direction == GDK_SCROLL_SMOOTH) {
+    double dx, dy;
+    gdk_event_get_scroll_deltas((GdkEvent *)ev, &dx, &dy);
+    //
+    // The scroll wheel of My mouse only generates non-zero dy values,
+    // but this may be different on other devices. There may even be two-dimensional
+    // devices that generate both X and Y displacements.
+    // I shall take the direction with larger absolute value and then
+    // decide upon the sign.
+    //
+    double sign;
+    if (fabs(dy) >= fabs(dx)) {
+      sign = (dy >= 0) ? 1.0 : -1.0;
+    } else {
+      sign = (dx >= 0) ? 1.0 : -1.0;
+    }
+    gtk_adjustment_set_value(adj, value + sign * step);
+    return TRUE; // signal handling finished
+  }
+
+  return FALSE; // fall back to default handler
+}
+
+//
+// For spin buttons, the GTK API has a method "obtain value as int"
+// that can be used to round the widget's value to the nearest integer.
+// A similar function gtk_range_get_value_as_int() that could be applied
+// to a GtkRange is however missing. Therefore we implement such a beast
+// here
+//
+int my_range_get_value_as_int(GtkRange *r) {
+  double val = gtk_range_get_value(r);
+  int ret;
+  if (val >= 0) {
+    ret = (int)(val + 0.5);
+  } else {
+    ret = -(int)(-val + 0.5);
+  }
+  return ret;
 }
 
 //

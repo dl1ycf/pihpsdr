@@ -26,6 +26,7 @@
 
 #include "actions.h"
 #include "message.h"
+#include "radio.h"
 
 int open_test_menu = 0;
 
@@ -79,12 +80,15 @@ static void test_action_changed_cb(GtkWidget *widget, gpointer data) {
   gtk_widget_set_sensitive(test_press, FALSE);
   gtk_widget_set_sensitive(test_ccw, FALSE);
   gtk_widget_set_sensitive(test_cw, FALSE);
+  gtk_widget_set_sensitive(test_slider, FALSE);
   if (ActionTable[test_action].type & AT_BTN) {
     gtk_widget_set_sensitive(test_press, TRUE);
-  } else if (ActionTable[test_action].type & AT_ENC) {
+  }
+  if (ActionTable[test_action].type & AT_ENC) {
     gtk_widget_set_sensitive(test_ccw, TRUE);
     gtk_widget_set_sensitive(test_cw, TRUE);
-  } else if (ActionTable[test_action].type & AT_KNB) {
+  }
+  if (ActionTable[test_action].type & AT_KNB) {
     gtk_widget_set_sensitive(test_slider, TRUE);
   }
   if (repeat_timer != 0) {
@@ -207,6 +211,8 @@ void test_menu(GtkWidget *parent) {
   test_slider = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, 0.0, 127.0, 1.0);
   gtk_range_set_value(GTK_RANGE(test_slider), 64.0);
   g_signal_connect(G_OBJECT(test_slider), "value_changed", G_CALLBACK(test_slider_cb), NULL);
+  gtk_widget_add_events(test_slider, GDK_SCROLL_MASK);
+  g_signal_connect(G_OBJECT(test_slider), "scroll-event", G_CALLBACK(my_scroll_cb), NULL);
   gtk_grid_attach(GTK_GRID(grid), test_slider, 0, 4, 3, 1);
   gtk_widget_set_sensitive(test_press, FALSE);
   gtk_widget_set_sensitive(test_ccw, FALSE);

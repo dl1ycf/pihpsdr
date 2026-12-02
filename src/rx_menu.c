@@ -389,10 +389,12 @@ void rx_menu(GtkWidget *parent) {
   gtk_grid_attach(GTK_GRID(grid), btn, 0, row, 1, 1);
   g_signal_connect(btn, "toggled", G_CALLBACK(squelch_enable_cb), NULL);
   btn = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, 0.0, 100.0, 1.0);
-  gtk_range_set_increments (GTK_RANGE(btn), 1.0, 1.0);
+  gtk_range_set_increments (GTK_RANGE(btn), 1.0, 5.0);
   gtk_range_set_value (GTK_RANGE(btn), myrx->squelch);
   gtk_grid_attach(GTK_GRID(grid), btn, 1, row, 3, 1);
   g_signal_connect(G_OBJECT(btn), "value_changed", G_CALLBACK(squelch_value_cb), NULL);
+  gtk_widget_add_events(btn, GDK_SCROLL_MASK);
+  g_signal_connect(G_OBJECT(btn), "scroll-event", G_CALLBACK(my_scroll_cb), NULL);
   row++;
   btn = gtk_check_button_new_with_label("AGC gain automatic");
   gtk_widget_set_name(btn, "boldlabel");

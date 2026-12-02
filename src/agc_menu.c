@@ -149,12 +149,14 @@ void agc_menu(GtkWidget *parent) {
   gtk_widget_show(agc_hang_threshold_label);
   gtk_grid_attach(GTK_GRID(grid), agc_hang_threshold_label, 0, 2, 1, 1);
   GtkWidget *agc_hang_threshold_scale = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, 0.0, 100.0, 1.0);
-  gtk_range_set_increments (GTK_RANGE(agc_hang_threshold_scale), 1.0, 1.0);
+  gtk_range_set_increments (GTK_RANGE(agc_hang_threshold_scale), 1.0, 5.0);
   gtk_range_set_value (GTK_RANGE(agc_hang_threshold_scale), myrx->agc_hang_threshold);
   gtk_widget_show(agc_hang_threshold_scale);
   gtk_grid_attach(GTK_GRID(grid), agc_hang_threshold_scale, 1, 2, 3, 1);
   g_signal_connect(G_OBJECT(agc_hang_threshold_scale), "value_changed", G_CALLBACK(agc_hang_threshold_value_changed_cb),
                    NULL);
+  gtk_widget_add_events(agc_hang_threshold_scale, GDK_SCROLL_MASK);
+  g_signal_connect(G_OBJECT(agc_hang_threshold_scale), "scroll-event", G_CALLBACK(my_scroll_cb), NULL);
   // AGC Custom mode section
   GtkWidget *sep2 = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
   gtk_grid_attach(GTK_GRID(grid), sep2, 0, 3, 4, 1);
