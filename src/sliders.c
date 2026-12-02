@@ -122,6 +122,7 @@ void sliders_restore_state(void) {
     GetPropA1("sliders[%d].funcion",  i,   slider_functions[i]);
   }
 }
+
 //
 // call-back functions. They simply call utility functions radio_*()
 //
@@ -141,19 +142,24 @@ static void agcgain_value_changed_cb(GtkWidget *widget, gpointer data) {
 }
 
 static void linein_value_changed_cb(GtkWidget *widget, gpointer data) {
-  double val = gtk_range_get_value(GTK_RANGE(widget));
   // Round to half-integers
-  val = 0.5 * (int)(2.0 * val);
-  radio_set_linein_gain(val);
+  double val = 2.0 * gtk_range_get_value(GTK_RANGE(widget));
+  int iv;
+  if (val >= 0) {
+    iv = (int) (val + 0.5);
+  } else {
+    iv = -(int) (-val + 0.5);
+  }
+  radio_set_linein_gain(0.5 * iv);
 }
 
 static void panlow_value_changed_cb(GtkWidget *widget, gpointer data) {
-  int val = (int)(gtk_range_get_value(GTK_RANGE(widget)) + 0.5);
+  int val = my_range_get_value_as_int(GTK_RANGE(widget));
   radio_set_panlow(active_receiver->id, val);
 }
 
 static void speed_value_changed_cb(GtkWidget *widget, gpointer data) {
-  int val = (int)(gtk_range_get_value(GTK_RANGE(widget)) + 0.5);
+  int val = my_range_get_value_as_int(GTK_RANGE(widget));
   radio_set_cw_speed(val);
 }
 
@@ -223,13 +229,13 @@ static void c25_att_cb(GtkWidget *widget, gpointer data) {
 }
 
 static void zoom_value_changed_cb(GtkWidget *widget, gpointer data) {
-  int zoom = (int)(gtk_range_get_value(GTK_RANGE(widget)) + 0.5);
-  radio_set_zoom(active_receiver->id, zoom);
+  int val = my_range_get_value_as_int(GTK_RANGE(widget));
+  radio_set_zoom(active_receiver->id, val);
 }
 
 static void pan_value_changed_cb(GtkWidget *widget, gpointer data) {
-  int pan = (int)(gtk_range_get_value(GTK_RANGE(widget)) + 100.5) - 100;
-  radio_set_pan(active_receiver->id, pan);
+  int val = my_range_get_value_as_int(GTK_RANGE(widget));
+  radio_set_pan(active_receiver->id, val);
 }
 
 //
@@ -883,11 +889,13 @@ void sliders_create(int width, int height, int rows) {
           zoom_scale = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, 1.0, MAX_ZOOM, 1.00);
           gtk_widget_set_size_request(zoom_scale, 0, height);
           gtk_widget_set_valign(zoom_scale, GTK_ALIGN_CENTER);
-          gtk_range_set_increments (GTK_RANGE(zoom_scale), 1.0, 1.0);
+          gtk_range_set_increments (GTK_RANGE(zoom_scale), 1.0, 2.0);
           gtk_range_set_value (GTK_RANGE(zoom_scale), active_receiver->zoom);
           gtk_grid_attach(GTK_GRID(sliders_grid), zoom_scale, pos + twidth, i, swidth, 1);
           zoom_signal_id = g_signal_connect(G_OBJECT(zoom_scale), "value_changed",
                                             G_CALLBACK(zoom_value_changed_cb), NULL);
+          gtk_widget_add_events(zoom_scale, GDK_SCROLL_MASK);
+          g_signal_connect(G_OBJECT(zoom_scale), "scroll-event", G_CALLBACK(my_scroll_cb), NULL);
         }
         break;
       case PAN:
@@ -899,11 +907,13 @@ void sliders_create(int width, int height, int rows) {
           pan_scale = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, -100.0, 100.0, 1.0);
           gtk_widget_set_size_request(pan_scale, 0, height);
           gtk_widget_set_valign(pan_scale, GTK_ALIGN_CENTER);
-          gtk_range_set_increments (GTK_RANGE(pan_scale), 1.0, 1.0);
+          gtk_range_set_increments (GTK_RANGE(pan_scale), 1.0, 2.0);
           gtk_range_set_value (GTK_RANGE(pan_scale), (double) active_receiver->pan);
           gtk_grid_attach(GTK_GRID(sliders_grid), pan_scale, pos + twidth, i, swidth, 1);
           pan_signal_id = g_signal_connect(G_OBJECT(pan_scale), "value_changed",
                                            G_CALLBACK(pan_value_changed_cb), NULL);
+          gtk_widget_add_events(pan_scale, GDK_SCROLL_MASK);
+          g_signal_connect(G_OBJECT(pan_scale), "scroll-event", G_CALLBACK(my_scroll_cb), NULL);
         }
         break;
       case ATTENUATION:
@@ -921,10 +931,12 @@ void sliders_create(int width, int height, int rows) {
           gtk_widget_set_size_request(rf_gain_scale, 0, height);
           gtk_widget_set_valign(rf_gain_scale, GTK_ALIGN_CENTER);
           gtk_range_set_value (GTK_RANGE(rf_gain_scale), adc[0].gain);
-          gtk_range_set_increments (GTK_RANGE(rf_gain_scale), 1.0, 1.0);
+          gtk_range_set_increments (GTK_RANGE(rf_gain_scale), 1.0, 2.0);
           gtk_grid_attach(GTK_GRID(sliders_grid), rf_gain_scale, pos + twidth, i, swidth, 1);
           rf_signal_id = g_signal_connect(G_OBJECT(rf_gain_scale), "value_changed",
                                           G_CALLBACK(rf_gain_value_changed_cb), NULL);
+          gtk_widget_add_events(rf_gain_scale, GDK_SCROLL_MASK);
+          g_signal_connect(G_OBJECT(rf_gain_scale), "scroll-event", G_CALLBACK(my_scroll_cb), NULL);
         }
         if (have_rx_att && attenuation_scale == NULL) {
           attenuation_label = gtk_label_new("ATT");
@@ -935,10 +947,12 @@ void sliders_create(int width, int height, int rows) {
           gtk_widget_set_size_request(attenuation_scale, 0, height);
           gtk_widget_set_valign(attenuation_scale, GTK_ALIGN_CENTER);
           gtk_range_set_value (GTK_RANGE(attenuation_scale), adc[active_receiver->adc].attenuation);
-          gtk_range_set_increments (GTK_RANGE(attenuation_scale), 1.0, 1.0);
+          gtk_range_set_increments (GTK_RANGE(attenuation_scale), 1.0, 2.0);
           gtk_grid_attach(GTK_GRID(sliders_grid), attenuation_scale, pos + twidth, i, swidth, 1);
           att_signal_id = g_signal_connect(G_OBJECT(attenuation_scale), "value_changed",
                                            G_CALLBACK(attenuation_value_changed_cb), NULL);
+          gtk_widget_add_events(attenuation_scale, GDK_SCROLL_MASK);
+          g_signal_connect(G_OBJECT(attenuation_scale), "scroll-event", G_CALLBACK(my_scroll_cb), NULL);
         }
         //
         // These handles need to be created because they are activated/deactivaded
@@ -982,11 +996,13 @@ void sliders_create(int width, int height, int rows) {
           af_gain_scale = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, -40.0, 0.0, 1.00);
           gtk_widget_set_size_request(af_gain_scale, 0, height);
           gtk_widget_set_valign(af_gain_scale, GTK_ALIGN_CENTER);
-          gtk_range_set_increments (GTK_RANGE(af_gain_scale), 1.0, 1.0);
+          gtk_range_set_increments (GTK_RANGE(af_gain_scale), 1.0, 2.0);
           gtk_range_set_value (GTK_RANGE(af_gain_scale), active_receiver->volume);
           gtk_grid_attach(GTK_GRID(sliders_grid), af_gain_scale, pos + twidth, i, swidth, 1);
           af_signal_id = g_signal_connect(G_OBJECT(af_gain_scale), "value_changed",
                                           G_CALLBACK(afgain_value_changed_cb), NULL);
+          gtk_widget_add_events(af_gain_scale, GDK_SCROLL_MASK);
+          g_signal_connect(G_OBJECT(af_gain_scale), "scroll-event", G_CALLBACK(my_scroll_cb), NULL);
         }
         break;
       case AGC_GAIN:
@@ -998,11 +1014,13 @@ void sliders_create(int width, int height, int rows) {
           agc_scale = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, -20.0, 120.0, 1.0);
           gtk_widget_set_size_request(agc_scale, 0, height);
           gtk_widget_set_valign(agc_scale, GTK_ALIGN_CENTER);
-          gtk_range_set_increments (GTK_RANGE(agc_scale), 1.0, 1.0);
+          gtk_range_set_increments (GTK_RANGE(agc_scale), 1.0, 5.0);
           gtk_range_set_value (GTK_RANGE(agc_scale), active_receiver->agc_gain);
           gtk_grid_attach(GTK_GRID(sliders_grid), agc_scale, pos + twidth, i, swidth, 1);
           agc_signal_id = g_signal_connect(G_OBJECT(agc_scale), "value_changed",
                                            G_CALLBACK(agcgain_value_changed_cb), NULL);
+          gtk_widget_add_events(agc_scale, GDK_SCROLL_MASK);
+          g_signal_connect(G_OBJECT(agc_scale), "scroll-event", G_CALLBACK(my_scroll_cb), NULL);
         }
         break;
       case SQUELCH:
@@ -1014,11 +1032,13 @@ void sliders_create(int width, int height, int rows) {
           squelch_scale = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, 0.0, 100.0, 1.0);
           gtk_widget_set_size_request(squelch_scale, 0, height);
           gtk_widget_set_valign(squelch_scale, GTK_ALIGN_CENTER);
-          gtk_range_set_increments (GTK_RANGE(squelch_scale), 1.0, 1.0);
+          gtk_range_set_increments (GTK_RANGE(squelch_scale), 1.0, 5.0);
           gtk_range_set_value (GTK_RANGE(squelch_scale), active_receiver->squelch);
           gtk_grid_attach(GTK_GRID(sliders_grid), squelch_scale, pos + twidth + 1, i, swidth - 1, 1);
           squelch_signal_id = g_signal_connect(G_OBJECT(squelch_scale), "value_changed",
                                                G_CALLBACK(squelch_value_changed_cb), NULL);
+          gtk_widget_add_events(squelch_scale, GDK_SCROLL_MASK);
+          g_signal_connect(G_OBJECT(squelch_scale), "scroll-event", G_CALLBACK(my_scroll_cb), NULL);
           squelch_enable_b = gtk_check_button_new();
           gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(squelch_enable_b),
                                        active_receiver->squelch_enable);
@@ -1037,11 +1057,13 @@ void sliders_create(int width, int height, int rows) {
           mic_gain_scale = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, -12.0, 50.0, 1.0);
           gtk_widget_set_size_request(mic_gain_scale, 0, height);
           gtk_widget_set_valign(mic_gain_scale, GTK_ALIGN_CENTER);
-          gtk_range_set_increments (GTK_RANGE(mic_gain_scale), 1.0, 1.0);
+          gtk_range_set_increments (GTK_RANGE(mic_gain_scale), 1.0, 2.0);
           gtk_grid_attach(GTK_GRID(sliders_grid), mic_gain_scale, pos + twidth, i, swidth, 1);
           gtk_range_set_value (GTK_RANGE(mic_gain_scale), transmitter->mic_gain);
           mic_signal_id = g_signal_connect(G_OBJECT(mic_gain_scale), "value_changed",
                                            G_CALLBACK(micgain_value_changed_cb), NULL);
+          gtk_widget_add_events(mic_gain_scale, GDK_SCROLL_MASK);
+          g_signal_connect(G_OBJECT(mic_gain_scale), "scroll-event", G_CALLBACK(my_scroll_cb), NULL);
         }
         break;
       case DRIVE:
@@ -1054,11 +1076,13 @@ void sliders_create(int width, int height, int rows) {
                                                  drive_min, drive_max, 1.00);
           gtk_widget_set_size_request(drive_scale, 0, height);
           gtk_widget_set_valign(drive_scale, GTK_ALIGN_CENTER);
-          gtk_range_set_increments (GTK_RANGE(drive_scale), 1.0, 1.0);
+          gtk_range_set_increments (GTK_RANGE(drive_scale), 1.0, 5.0);
           gtk_range_set_value (GTK_RANGE(drive_scale), radio_get_drive());
           gtk_grid_attach(GTK_GRID(sliders_grid), drive_scale, pos + twidth, i, swidth, 1);
           drive_signal_id = g_signal_connect(G_OBJECT(drive_scale), "value_changed",
                                              G_CALLBACK(drive_value_changed_cb), NULL);
+          gtk_widget_add_events(drive_scale, GDK_SCROLL_MASK);
+          g_signal_connect(G_OBJECT(drive_scale), "scroll-event", G_CALLBACK(my_scroll_cb), NULL);
         }
         break;
       case VOXLEVEL:
@@ -1070,11 +1094,13 @@ void sliders_create(int width, int height, int rows) {
           vox_scale = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, 0.0, 1.0, 0.01);
           gtk_widget_set_size_request(vox_scale, 0, height);
           gtk_widget_set_valign(vox_scale, GTK_ALIGN_CENTER);
-          gtk_range_set_increments (GTK_RANGE(vox_scale), 0.01, 0.01);
+          gtk_range_set_increments (GTK_RANGE(vox_scale), 0.01, 0.05);
           gtk_range_set_value (GTK_RANGE(vox_scale), vox_threshold);
           gtk_grid_attach(GTK_GRID(sliders_grid), vox_scale, pos + twidth + 1, i, swidth - 1, 1);
           vox_signal_id = g_signal_connect(G_OBJECT(vox_scale), "value_changed",
                                            G_CALLBACK(vox_value_changed_cb), NULL);
+          gtk_widget_add_events(vox_scale, GDK_SCROLL_MASK);
+          g_signal_connect(G_OBJECT(vox_scale), "scroll-event", G_CALLBACK(my_scroll_cb), NULL);
           vox_enable_b = gtk_check_button_new();
           gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(vox_enable_b), vox_enabled);
           gtk_grid_attach(GTK_GRID(sliders_grid), vox_enable_b, pos + twidth, i, 1, 1);
@@ -1092,11 +1118,13 @@ void sliders_create(int width, int height, int rows) {
           cmpr_scale = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, 0.0, 20.0, 1.0);
           gtk_widget_set_size_request(cmpr_scale, 0, height);
           gtk_widget_set_valign(cmpr_scale, GTK_ALIGN_CENTER);
-          gtk_range_set_increments (GTK_RANGE(cmpr_scale), 1.0, 1.0);
+          gtk_range_set_increments (GTK_RANGE(cmpr_scale), 1.0, 2.0);
           gtk_range_set_value (GTK_RANGE(cmpr_scale), transmitter->compressor_level);
           gtk_grid_attach(GTK_GRID(sliders_grid), cmpr_scale, pos + twidth + 1, i, swidth - 1, 1);
           cmpr_signal_id = g_signal_connect(G_OBJECT(cmpr_scale), "value_changed",
                                             G_CALLBACK(cmpr_value_changed_cb), NULL);
+          gtk_widget_add_events(cmpr_scale, GDK_SCROLL_MASK);
+          g_signal_connect(G_OBJECT(cmpr_scale), "scroll-event", G_CALLBACK(my_scroll_cb), NULL);
           cmpr_enable_b = gtk_check_button_new();
           gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(cmpr_enable_b), transmitter->compressor);
           gtk_grid_attach(GTK_GRID(sliders_grid), cmpr_enable_b, pos + twidth, i, 1, 1);
@@ -1114,11 +1142,13 @@ void sliders_create(int width, int height, int rows) {
           panlow_scale = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, -160.0, -80.0, 5.0);
           gtk_widget_set_size_request(panlow_scale, 0, height);
           gtk_widget_set_valign(panlow_scale, GTK_ALIGN_CENTER);
-          gtk_range_set_increments (GTK_RANGE(panlow_scale), 1.0, 1.0);
+          gtk_range_set_increments (GTK_RANGE(panlow_scale), 5.0, 10.0);
           gtk_range_set_value (GTK_RANGE(panlow_scale), active_receiver->panadapter_low);
           gtk_grid_attach(GTK_GRID(sliders_grid), panlow_scale, pos + twidth, i, swidth, 1);
           panlow_signal_id = g_signal_connect(G_OBJECT(panlow_scale), "value_changed",
                                               G_CALLBACK(panlow_value_changed_cb), NULL);
+          gtk_widget_add_events(panlow_scale, GDK_SCROLL_MASK);
+          g_signal_connect(G_OBJECT(panlow_scale), "scroll-event", G_CALLBACK(my_scroll_cb), NULL);
         }
         break;
       case CW_SPEED:
@@ -1130,11 +1160,13 @@ void sliders_create(int width, int height, int rows) {
           speed_scale = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, 1.0, 60.0, 1.0);
           gtk_widget_set_size_request(speed_scale, 0, height);
           gtk_widget_set_valign(speed_scale, GTK_ALIGN_CENTER);
-          gtk_range_set_increments (GTK_RANGE(speed_scale), 1.0, 1.0);
+          gtk_range_set_increments (GTK_RANGE(speed_scale), 1.0, 2.0);
           gtk_range_set_value (GTK_RANGE(speed_scale), cw_keyer_speed);
           gtk_grid_attach(GTK_GRID(sliders_grid), speed_scale, pos + twidth, i, swidth, 1);
           speed_signal_id = g_signal_connect(G_OBJECT(speed_scale), "value_changed",
                                              G_CALLBACK(speed_value_changed_cb), NULL);
+          gtk_widget_add_events(speed_scale, GDK_SCROLL_MASK);
+          g_signal_connect(G_OBJECT(speed_scale), "scroll-event", G_CALLBACK(my_scroll_cb), NULL);
         }
         break;
       case LINEIN_GAIN:
@@ -1146,12 +1178,14 @@ void sliders_create(int width, int height, int rows) {
           linein_scale = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, -34.5, 12.0, 1.5);
           gtk_widget_set_size_request(linein_scale, 0, height);
           gtk_widget_set_valign(linein_scale, GTK_ALIGN_CENTER);
-          gtk_range_set_increments (GTK_RANGE(linein_scale), 1.5, 1.5);
+          gtk_range_set_increments (GTK_RANGE(linein_scale), 1.5, 3.0);
           gtk_scale_set_digits(GTK_SCALE(linein_scale), 1);
           gtk_range_set_value (GTK_RANGE(linein_scale), linein_gain);
           gtk_grid_attach(GTK_GRID(sliders_grid), linein_scale, pos + twidth, i, swidth, 1);
           linein_signal_id = g_signal_connect(G_OBJECT(linein_scale), "value_changed",
                                               G_CALLBACK(linein_value_changed_cb), NULL);
+          gtk_widget_add_events(linein_scale, GDK_SCROLL_MASK);
+          g_signal_connect(G_OBJECT(linein_scale), "scroll-event", G_CALLBACK(my_scroll_cb), NULL);
         }
         break;
       default:
