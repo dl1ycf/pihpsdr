@@ -883,6 +883,7 @@ static gpointer client_tcp_thread(gpointer arg) {
   }
   active_receiver = receiver[0];
   g_mutex_init(&transmitter->display_mutex);
+  transmitter->id = 8;
   transmitter->display_filled = 0;
   transmitter->display_fill_border = 0;
   transmitter->display_panadapter = 1;
