@@ -150,22 +150,48 @@ static void* network_bkgd_thread(void *arg) {
                                              lan_addr, sizeof(lan_addr));
 #endif
           if (igd_status == 1 || igd_status == 2) {
+            int err1, err2;
             snprintf(port_str, sizeof(port_str), "%d", listen_port);
-            /* Remove any stale mapping first (best-effort, ignore failure) */
+            //
+            // Remove any stale mapping first (best-effort, ignore failure)
+            //
             UPNP_DeletePortMapping(urls.controlURL, data.first.servicetype, port_str, "TCP", NULL);
-            error = UPNP_AddPortMapping(urls.controlURL, data.first.servicetype,
-                                        port_str, port_str,
-                                        lan_addr, "piHPSDR remote", "TCP",
-                                        NULL,    /* remoteHost — NULL = any */
-                                        "0");    /* leaseDuration — 0 = permanent */
+            UPNP_DeletePortMapping(urls.controlURL, data.first.servicetype, port_str, "UDP", NULL);
+            //
+            // Add mapping for TCP and UDP for our client/server port
+            //
+            err1 = UPNP_AddPortMapping(urls.controlURL, data.first.servicetype,
+                                       port_str, port_str,
+                                       lan_addr, "piHPSDR remote", "TCP",
+                                       NULL,    /* remoteHost — NULL = any */
+                                       "0");    /* leaseDuration — 0 = permanent */
+            err2 = UPNP_AddPortMapping(urls.controlURL, data.first.servicetype,
+                                       port_str, port_str,
+                                       lan_addr, "piHPSDR remote", "UDP",
+                                       NULL,    /* remoteHost — NULL = any */
+                                       "0");    /* leaseDuration — 0 = permanent */
+            error = UPNPCOMMAND_SUCCESS;
+
+            if (err1 != UPNPCOMMAND_SUCCESS) {
+              t_print("%s: uPnP port forwarding failed for TCP\n", __func__);
+              error = err1;
+            }
+
+            if (err2 != UPNPCOMMAND_SUCCESS) {
+              t_print("%s: uPnP port forwarding failed for UDP\n", __func__);
+              error = err2;
+            }
+
             FreeUPNPUrls(&urls);
           }
           freeUPNPDevlist(devlist);
         }
         if (error == UPNPCOMMAND_SUCCESS) {
           port_status = 2;
+          t_print("%s: uPnP TCP/UDP port mapping succeeded.\n", __func__);
         } else {
           port_status = 3;
+          t_print("%s: uPnP TCP/UDP port mapping failed.\n", __func__);
         }
       }
     } else {
