@@ -201,7 +201,6 @@ static void save_remote(void) {
   g_signal_handler_block(G_OBJECT(host_combo), host_combo_signal_id);
   clearProperties();
   int count = 0;
-  g_signal_handler_block(G_OBJECT(host_combo), host_combo_signal_id);
   int old = gtk_combo_box_get_active(GTK_COMBO_BOX(host_combo));
   for (int i = 0; ; i++) {
     gtk_combo_box_set_active(GTK_COMBO_BOX(host_combo), i);
