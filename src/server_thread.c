@@ -394,7 +394,6 @@ void remote_rxaudio(const RECEIVER *rx, double sample) {
     rxaudio_buffer_index[id] = 0;
   }
 }
-
 double remote_get_mic_sample(void) {
   //
   // return one sample from the audio input ring buffer
@@ -832,7 +831,7 @@ static gpointer udp_thread(gpointer arg) {
     if (bytes_read < 0 && errno != EAGAIN) { break; }
     if ((unsigned int)bytes_read < sizeof(HEADER)) { continue; }
     HEADER *header = (HEADER *)buffer;
-    int type = ntohs(header->data_type);
+    int type = from_16(header->data_type);
     unsigned int num = from_16(header->s1);  // can be bytes (OPUS) or samples (PCM)
     if (type == INFO_TXAUDIO_OPUS) {
       const OPUS_AUDIO_DATA *data = (OPUS_AUDIO_DATA *) buffer;
