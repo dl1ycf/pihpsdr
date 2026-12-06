@@ -1269,6 +1269,7 @@ static gpointer client_tcp_thread(gpointer arg) {
     g_idle_add(ext_vfo_update, NULL);
     break;
     case INFO_TRANSMITTER: {
+      static int remote_tx_audio_thread_started = 0;
       // sent by the server upon initialisation and as a response to many things (CMD_RCL,
       // CMD_BANDSTACK, CMD_BAND_SEL, CMD_MODE, CMD_SPLIT, CMD_VFO_A_TO_B,
       // CMD_VFO_B_TO_A, CMD_VFO_SWAP, CMD_CTCSS, CMD_AMCARRIER, CMD_TXMENU)
@@ -1345,7 +1346,14 @@ static gpointer client_tcp_thread(gpointer arg) {
         transmitter->cfc_post[i]               = from_double(data.cfc_post[i]);
       }
       vox_min_hang = transmitter->cfc ? 370.0 : 230.0;
-      g_thread_new("remote_txaudio", remote_txaudio_thread, transmitter);
+      if (!remote_tx_audio_thread_started) {
+        //
+        // This thread can only be started if the TRANSMITTER data structure
+        // is valid, but it must be started only once.
+        //
+        g_thread_new("remote_txaudio", remote_txaudio_thread, transmitter);
+        remote_tx_audio_thread_started = 1;
+      }
       g_idle_add(sliders_drive, GINT_TO_POINTER(100));
       g_idle_add(sliders_mic_gain, GINT_TO_POINTER(100));
       g_idle_add(sliders_cmpr, GINT_TO_POINTER(100));
