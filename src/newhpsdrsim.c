@@ -423,7 +423,7 @@ void *ddc_specific_thread(void *data) {
         p2noisefac[i] = sqrt((double)rxrate[i]);
       }
       rc = buffer[22 + 6 * i];
-      if (rc != 24) {
+      if (rc != 24 && ddcenable[i]) {
         t_print("WARNING: DDC%d sample size=%d\n", i, rc);
       }
       if (syncddc[i] != buffer[1363 + i]) {
