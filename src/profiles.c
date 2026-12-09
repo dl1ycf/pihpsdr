@@ -35,7 +35,7 @@
 struct _rxtxprofile RXTXprofile[MODES + NUMPROFILES];
 
 void profiles_save_state(void) {
-  for (int i = 0; i < MODES; i++) {
+  for (int i = 0; i < MODES + NUMPROFILES; i++) {
     //
     // only local audio settings are relevant on the client side
     //
