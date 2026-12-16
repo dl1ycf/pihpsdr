@@ -119,6 +119,12 @@ static void setpk_cb(GtkWidget *widget, gpointer data) {
     tx_ps_setparams(transmitter);
     ps_off_on();
   }
+  //
+  // This is to update the actual value of the spin button
+  // if it is "continuously" spinning from a click-and-hold
+  // operation.
+  //
+  g_main_context_iteration(NULL, 0);
 }
 
 //
@@ -650,7 +656,7 @@ void ps_menu(GtkWidget *parent) {
   btn = gtk_spin_button_new_with_range(0.001, 0.999, 0.001);
   gtk_spin_button_set_value(GTK_SPIN_BUTTON(btn), (double) transmitter->ps_setpk);
   gtk_grid_attach(GTK_GRID(grid), btn, col, row, 1, 1);
-  g_signal_connect(btn, "activate", G_CALLBACK(setpk_cb), NULL);
+  g_signal_connect(btn, "value-changed", G_CALLBACK(setpk_cb), NULL);
   gtk_container_add(GTK_CONTAINER(content), grid);
   sub_menu = dialog;
   running = 1;
