@@ -45,30 +45,21 @@ extern void setSamplerate_fmd (FMD a, int rate);
 
 extern void setSize_fmd (FMD a, int size);
 
+extern int getNc_fmd (FMD a);
+
 extern double* getFMDpAudio (int channel);
 
 extern double* getFMDpPllpole (int channel);
 
 extern void setFMDRun (int channel, int run);
 
-// RXA Properties
-
-// [Exported (PORT) functions of this module that nothing else in WDSP, nor
-// ChannelMaster, calls are declared only in wdsp.h, the public header.  Those
-// declared here are called by other modules or by ChannelMaster.]
-
-// [PORT is defined in wdsp_platform.h, which comm.h includes ahead of the module
-// headers.  Some WDSP headers are also included on their own, ahead of comm.h
-// (ChannelMaster includes resample.h this way), so a header that uses PORT
-// includes wdsp_platform.h itself.  It also supplies the types, CRITICAL_SECTION
-// and HANDLE, that some of these headers use.]
 #include "wdsp_platform.h"
 
-extern PORT void SetRXAFMNCde (int channel, int nc);
+extern PORT int SetRXAFMNCde (int channel, int nc);
 
 extern PORT void SetRXAFMMPde (int channel, int mp);
 
-extern PORT void SetRXAFMNCaud (int channel, int nc);
+extern PORT int SetRXAFMNCaud (int channel, int nc);
 
 extern PORT void SetRXAFMMPaud (int channel, int mp);
 

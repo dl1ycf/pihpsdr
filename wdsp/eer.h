@@ -2,7 +2,7 @@
 
 This file is part of a program that implements a Software-Defined Radio.
 
-Copyright (C) 2014 Warren Pratt, NR0V
+Copyright (C) 2014, 2026 Warren Pratt, NR0V
 
 This program is free software; you can redistribute it and/or
 modify it under the terms of the GNU General Public License
@@ -20,7 +20,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 
 The author can be reached by email at  
 
-warren@wpratt.com
+warren@pratt.one
 
 */
 
@@ -44,24 +44,18 @@ typedef struct _eer
 	DELAY mdel;
 	DELAY pdel;
 	CRITICAL_SECTION cs_update;
-	double *legacy;																										////////////  legacy interface - remove
-	double *legacyM;																									////////////  legacy interface - remove
+	double *legacy;			// legacy buffer
+	double *legacyM;		// legacy buffer
+	double phI;			// the last phase (a unit phasor)
+	double phQ;
+	int fed;			// 1 if the last call ran the unit
 } eer, *EER;
 
-// [PORT is defined in wdsp_platform.h, which comm.h includes ahead of the module
-// headers.  Some WDSP headers are also included on their own, ahead of comm.h
-// (ChannelMaster includes resample.h this way), so a header that uses PORT
-// includes wdsp_platform.h itself.  It also supplies the types, CRITICAL_SECTION
-// and HANDLE, that some of these headers use.]
 #include "wdsp_platform.h"
 
 PORT EER create_eer (int run, int size, double* in, double* out, double* outM, int rate, double mgain, double pgain, int rundelays, double mdelay, double pdelay, int amiq);
 
 PORT void destroy_eer (EER a);
-
-// [Exported (PORT) functions of this module that nothing else in WDSP, nor
-// ChannelMaster, calls are declared only in wdsp.h, the public header.  Those
-// declared here are called by other modules or by ChannelMaster.]
 
 PORT void xeer (EER a);
 

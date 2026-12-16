@@ -24,21 +24,6 @@ warren@pratt.one
 
 */
 
-/* This file was developed with the assistance of Claude (Anthropic),
- * an AI assistant, including both earlier implementations and the
- * subsequent clean-room rewrite.  The earlier AI-generated
- * implementations were replaced in their entirety by the clean-room
- * rewrite described below, which was derived from published algorithm
- * descriptions without reference to any prior implementation.
- */
-
- /* Clean-room implementation of LOWESS smoothing derived from:
-  *   Cleveland, W.S., "Robust Locally Weighted Regression and
-  *   Smoothing Scatterplots", J. Amer. Stat. Assoc., 74:829-836, 1979.
-  * No GPL-encumbered or proprietary source code was consulted
-  * in the writing of this file.
-  */
-
 
 #include <stddef.h>
 #include <math.h>
@@ -47,11 +32,11 @@ warren@pratt.one
 #include <stdlib.h>
 #include "extrapolate.h"
 #include "wdsp_align.h"
-
+ 
 #define LOWESS_BANDWIDTH   0.15
-#define LOWESS_ROBUST_ITER 3
+#define LOWESS_ROBUST_ITER 3 
 #define BISQUARE_SCALE     6.0
-#define TAIL_X_MIN         0.90
+#define TAIL_X_MIN         0.90 
 #define AGREE_TOL_FRAC     0.05
 
 typedef struct _stlowess
@@ -59,11 +44,13 @@ typedef struct _stlowess
     double* rw;
     double* resid;
     double* resid_sorted;
+    int* wlo;
+    int* whi;
 }stlowess, *STLOWESS;
 
-typedef struct _point
-{
-    double x, y;
+typedef struct _point 
+{ 
+    double x, y; 
 } Point;
 
 typedef struct _extrap1
@@ -94,12 +81,14 @@ static void* zmalloc(int size)
     return p;
 }
 
-STLOWESS build_lowess(int n)
+static STLOWESS build_lowess(int n)
 {
     STLOWESS s = (STLOWESS)zmalloc(sizeof(stlowess));
     s->rw = (double*)zmalloc(n * sizeof(double));
     s->resid = (double*)zmalloc(n * sizeof(double));
     s->resid_sorted = (double*)zmalloc(n * sizeof(double));
+    s->wlo = (int*)zmalloc(n * sizeof(int));
+    s->whi = (int*)zmalloc(n * sizeof(int));
     return s;
 }
 
@@ -127,8 +116,10 @@ EXTRAP0 build_extrap0(int n)
     return a;
 }
 
-void teardown_lowess(STLOWESS s)
+static void teardown_lowess(STLOWESS s)
 {
+    _aligned_free(s->whi);
+    _aligned_free(s->wlo);
     _aligned_free(s->resid_sorted);
     _aligned_free(s->resid);
     _aligned_free(s->rw);
@@ -173,24 +164,46 @@ static double bisquare(double u)
     return t * t;
 }
 
+static double select_kth(double *arr, int n, int k)
+{
+    int lo = 0, hi = n - 1;
+    while (hi > lo)
+    {
+        int mid = lo + (hi - lo) / 2;
+        double t;
+        if (arr[mid] < arr[lo])  { t = arr[mid]; arr[mid] = arr[lo];  arr[lo]  = t; }
+        if (arr[hi]  < arr[lo])  { t = arr[hi];  arr[hi]  = arr[lo];  arr[lo]  = t; }
+        if (arr[hi]  < arr[mid]) { t = arr[hi];  arr[hi]  = arr[mid]; arr[mid] = t; }
+        double pivot = arr[mid];
+        int i = lo, j = hi;
+        while (i <= j)
+        {
+            while (arr[i] < pivot) i++;
+            while (arr[j] > pivot) j--;
+            if (i <= j) { t = arr[i]; arr[i] = arr[j]; arr[j] = t; i++; j--; }
+        }
+        if (k <= j) hi = j;
+        else if (k >= i) lo = i;
+        else return arr[k];
+    }
+    return arr[k];
+}
+
 static double median_of(double *arr, int n)
 {
-    for (int i = 1; i < n; i++)
-    {
-        double key = arr[i];
-        int j = i - 1;
-        while (j >= 0 && arr[j] > key) { arr[j+1] = arr[j]; j--; }
-        arr[j+1] = key;
-    }
-    if (n % 2 == 1) return arr[n/2];
-    return 0.5 * (arr[n/2 - 1] + arr[n/2]);
+    if (n % 2 == 1) return select_kth(arr, n, n / 2);
+    double upper = select_kth(arr, n, n / 2);
+    double lower = arr[0];
+    for (int i = 1; i < n / 2; i++)
+        if (arr[i] > lower) lower = arr[i];
+    return 0.5 * (lower + upper);
 }
 
 static double wls_degree1(const double *xv, const double *yv,
                            const double *wv, int n, double x_eval)
 {
     double s0=0, s1=0, s2=0, t0=0, t1=0;
-    for (int i = 0; i < n; i++)
+    for (int i = 0; i < n; i++) 
     {
         double w = wv[i];
         s0 += w;
@@ -205,31 +218,31 @@ static double wls_degree1(const double *xv, const double *yv,
     double c1 = (s0*t1 - s1*t0) / det;
     return c0 + c1 * x_eval;
 }
-
+ 
 static int gauss_solve(double *A, double *b, double *x, int sz)
 {
-    for (int col = 0; col < sz; col++)
+    for (int col = 0; col < sz; col++) 
     {
         int pivot = col;
         double best = fabs(A[col*sz + col]);
-        for (int row = col+1; row < sz; row++)
+        for (int row = col+1; row < sz; row++) 
         {
             double v = fabs(A[row*sz + col]);
             if (v > best) { best = v; pivot = row; }
         }
         if (best < 1e-15) return -1;
-
-        if (pivot != col)
+         
+        if (pivot != col) 
         {
-            for (int k = 0; k < sz; k++)
+            for (int k = 0; k < sz; k++) 
             {
                 double tmp = A[col*sz+k]; A[col*sz+k] = A[pivot*sz+k];
                 A[pivot*sz+k] = tmp;
             }
             double tmp = b[col]; b[col] = b[pivot]; b[pivot] = tmp;
         }
-
-        for (int row = col+1; row < sz; row++)
+         
+        for (int row = col+1; row < sz; row++) 
         {
             double factor = A[row*sz + col] / A[col*sz + col];
             for (int k = col; k < sz; k++)
@@ -237,8 +250,8 @@ static int gauss_solve(double *A, double *b, double *x, int sz)
             b[row] -= factor * b[col];
         }
     }
-
-    for (int row = sz-1; row >= 0; row--)
+     
+    for (int row = sz-1; row >= 0; row--) 
     {
         x[row] = b[row];
         for (int k = row+1; k < sz; k++)
@@ -252,14 +265,14 @@ static double wls_poly(const double *xv, const double *yv,
                         const double *wv, int n, int deg, double x_eval)
 {
     int sz = deg + 1;
-    double A[16] = {0};
+    double A[16] = {0};   
     double b[4]  = {0};
-    for (int i = 0; i < n; i++)
+    for (int i = 0; i < n; i++) 
     {
         double w  = wv[i];
         double xp[4]; xp[0] = 1.0;
         for (int k = 1; k < sz; k++) xp[k] = xp[k-1] * xv[i];
-        for (int r = 0; r < sz; r++)
+        for (int r = 0; r < sz; r++) 
         {
             b[r] += w * yv[i] * xp[r];
             for (int c = 0; c < sz; c++)
@@ -268,7 +281,7 @@ static double wls_poly(const double *xv, const double *yv,
     }
     double coef[4] = {0};
     if (gauss_solve(A, b, coef, sz) != 0)
-    {
+    { 
         return wls_degree1(xv, yv, wv, n, x_eval);
     }
 
@@ -276,29 +289,40 @@ static double wls_poly(const double *xv, const double *yv,
     for (int k = 0; k < sz; k++) { result += coef[k] * xp; xp *= x_eval; }
     return result;
 }
-
+ 
 static void lowess(STLOWESS a, const double *xs, const double *ys, int n,
-                   double bandwidth, int robust_iters, double *smoothed)
+                   double bandwidth, int robust_iters, double *smoothed,
+                   int i_first, int i_last)
 {
     int k = (int)ceil(bandwidth * (double)n);
     if (k < 2) k = 2;
     if (k > n) k = n;
-    for (int i = 0; i < n; i++) a->rw[i] = 1.0;
-    for (int iter = 0; iter <= robust_iters; iter++)
+    if (i_first < 0) i_first = 0;
+    if (i_last > n - 1) i_last = n - 1;
     {
-        for (int i = 0; i < n; i++) {
-            int lo = i, hi = i, count = 1;
-            while (count < k)
+        int lo = 0, hi = k - 1;
+        for (int i = 0; i < n; i++)
+        {
+            while (hi < n - 1 && (hi < i || xs[i] - xs[lo] > xs[hi + 1] - xs[i]))
             {
-                double d_lo = (lo > 0)   ? xs[i] - xs[lo - 1] : 1e300;
-                double d_hi = (hi < n-1) ? xs[hi + 1] - xs[i] : 1e300;
-                if (d_lo <= d_hi) lo--; else hi++;
-                count++;
+                lo++;
+                hi++;
             }
+            a->wlo[i] = lo;
+            a->whi[i] = hi;
+        }
+    }
+    for (int i = 0; i < n; i++) a->rw[i] = 1.0;
+    for (int iter = 0; iter <= robust_iters; iter++) 
+    { 
+        int ib = (iter == robust_iters) ? i_first : 0;
+        int ie = (iter == robust_iters) ? i_last  : n - 1;
+        for (int i = ib; i <= ie; i++) {
+            int lo = a->wlo[i], hi = a->whi[i];
             double dmax = fmax(xs[i] - xs[lo], xs[hi] - xs[i]);
             if (dmax < 1e-12) dmax = 1e-12;
             double S0=0.0, S1=0.0, S2=0.0, T0=0.0, T1=0.0;
-            for (int j = lo; j <= hi; j++)
+            for (int j = lo; j <= hi; j++) 
             {
                 double u = fabs(xs[j] - xs[i]) / dmax;
                 double w = tricube(u) * a->rw[j];
@@ -309,11 +333,11 @@ static void lowess(STLOWESS a, const double *xs, const double *ys, int n,
                 T1 += w * xs[j] * ys[j];
             }
             double det = S0 * S2 - S1 * S1;
-            if (fabs(det) < 1e-15)
+            if (fabs(det) < 1e-15) 
             {
                 smoothed[i] = (S0 > 0.0) ? T0 / S0 : ys[i];
-            }
-            else
+            } 
+            else 
             {
                 double c0 = (S2 * T0 - S1 * T1) / det;
                 double c1 = (S0 * T1 - S1 * T0) / det;
@@ -341,13 +365,13 @@ ExtrapolationResult extrapolate_y_at_1(EXTRAP1 a, const double *x, const double 
 {
     ExtrapolationResult result = {0.5, EXTRAP_LOW_CONFIDENCE, 0.5, 0.5, 0.5};
 
-    if (n < 4)
+    if (n < 4) 
     {
         result.y_at_1 = 1.0;
         return result;
-    }
+    } 
     for (int i = 0; i < n; i++) { a->pts[i].x = x[i]; a->pts[i].y = y[i]; }
-    for (int i = 0; i < n; i++)
+    for (int i = 0; i < n; i++) 
     {
         if (a->pts[i].x < 0.0) a->pts[i].x = 0.0;
         if (a->pts[i].x > 1.0) a->pts[i].x = 1.0;
@@ -356,32 +380,32 @@ ExtrapolationResult extrapolate_y_at_1(EXTRAP1 a, const double *x, const double 
     for (int i = 0; i < n; i++) { a->xs[i] = a->pts[i].x; a->ys[i] = a->pts[i].y; }
     memset(a->sm, 0, n * sizeof(double));
     memset(a->tw, 0, n * sizeof(double));
-    lowess(a->stl, a->xs, a->ys, n, LOWESS_BANDWIDTH, LOWESS_ROBUST_ITER, a->sm);
     int tail_n = 0;
     for (int i = 0; i < n; i++)
         if (a->xs[i] >= TAIL_X_MIN) tail_n++;
-    if (tail_n < 4)
+    if (tail_n < 4) 
     {
         tail_n = n / 10;
         if (tail_n < 4) tail_n = 4;
         if (tail_n > n) tail_n = n;
     }
     int tail_start = n - tail_n;
+    lowess(a->stl, a->xs, a->ys, n, LOWESS_BANDWIDTH, LOWESS_ROBUST_ITER, a->sm, tail_start, n - 1);
     const double *tx = a->xs + tail_start;
     const double *ty = a->sm + tail_start;
     double x_min_tail = tx[0];
     double x_range    = 1.0 - x_min_tail;
     if (x_range < 1e-9) x_range = 1e-9;
-    for (int i = 0; i < tail_n; i++)
+    for (int i = 0; i < tail_n; i++) 
     {
-        double rel = (tx[i] - x_min_tail) / x_range;
+        double rel = (tx[i] - x_min_tail) / x_range;   
         a->tw[i] = 0.1 + 0.9 * rel;
     }
     double y1 = wls_poly(tx, ty, a->tw, tail_n, 1, 1.0);
     double y2 = wls_poly(tx, ty, a->tw, tail_n, 2, 1.0);
     double y3 = wls_poly(tx, ty, a->tw, tail_n, 3, 1.0);
     double ty_min = ty[0], ty_max = ty[0];
-    for (int i = 1; i < tail_n; i++)
+    for (int i = 1; i < tail_n; i++) 
     {
         if (ty[i] < ty_min) ty_min = ty[i];
         if (ty[i] > ty_max) ty_max = ty[i];
@@ -396,14 +420,14 @@ ExtrapolationResult extrapolate_y_at_1(EXTRAP1 a, const double *x, const double 
     result.y_linear    = y1;
     result.y_quadratic = y2;
     result.y_cubic     = y3;
-    if (spread <= agree_tol)
+    if (spread <= agree_tol) 
     {
-        result.y_at_1      = y2;
+        result.y_at_1      = y2;    
         result.confidence  = EXTRAP_CONFIDENT;
-    }
-    else
+    } 
+    else 
     {
-        result.y_at_1      = y1;
+        result.y_at_1      = y1;    
         result.confidence  = EXTRAP_LOW_CONFIDENCE;
     }
     return result;
@@ -413,26 +437,26 @@ ExtrapolationResult extrapolate_y_at_0(EXTRAP0 a, const double *x, const double 
                                           int n, double x_lo, double x_head_max)
 {
     ExtrapolationResult result = {1.0, EXTRAP_LOW_CONFIDENCE, 1.0, 1.0, 1.0};
-    if (n < 4)
+    if (n < 4) 
     {
         return result;
     }
     if (x_lo < 0.0)       x_lo = 0.0;
     if (x_head_max <= 0.0) x_head_max = 0.15;
     if (x_head_max >  1.0) x_head_max = 1.0;
-    if (x_lo >= x_head_max) x_lo = 0.0;
+    if (x_lo >= x_head_max) x_lo = 0.0;    
     int n_filt = 0;
-    for (int i = 0; i < n; i++)
+    for (int i = 0; i < n; i++) 
     {
         double xi = x[i];
-        if (xi < x_lo) continue;
+        if (xi < x_lo) continue;               
         if (xi < 0.0)  xi = 0.0;
         if (xi > 1.0)  xi = 1.0;
         a->pts[n_filt].x = xi;
         a->pts[n_filt].y = y[i];
         n_filt++;
     }
-    if (n_filt < 4)
+    if (n_filt < 4) 
     {
         return result;
     }
@@ -440,23 +464,23 @@ ExtrapolationResult extrapolate_y_at_0(EXTRAP0 a, const double *x, const double 
     for (int i = 0; i < n_filt; i++) { a->xs[i] = a->pts[i].x; a->ys[i] = a->pts[i].y; }
     memset(a->sm, 0, n * sizeof(double));
     memset(a->hw, 0, n * sizeof(double));
-    lowess(a->stl, a->xs, a->ys, n_filt, LOWESS_BANDWIDTH, LOWESS_ROBUST_ITER, a->sm);
     int head_n = 0;
     for (int i = 0; i < n_filt; i++)
         if (a->xs[i] <= x_head_max) head_n++;
-    if (head_n < 4)
+    if (head_n < 4) 
     {
         head_n = n_filt / 10;
         if (head_n < 4)  head_n = 4;
         if (head_n > n_filt) head_n = n_filt;
     }
+    lowess(a->stl, a->xs, a->ys, n_filt, LOWESS_BANDWIDTH, LOWESS_ROBUST_ITER, a->sm, 0, head_n - 1);
     const double *hx = a->xs;
     const double *hy = a->sm;
     double x_min_head = hx[0];
     double x_span     = x_head_max - x_min_head;
     if (x_span < 1e-9) x_span = 1e-9;
-    for (int i = 0; i < head_n; i++)
-    {
+    for (int i = 0; i < head_n; i++) 
+    { 
         double rel = 1.0 - (hx[i] - x_min_head) / x_span;
         if (rel < 0.0) rel = 0.0;
         if (rel > 1.0) rel = 1.0;
@@ -466,7 +490,7 @@ ExtrapolationResult extrapolate_y_at_0(EXTRAP0 a, const double *x, const double 
     double y2 = wls_poly(hx, hy, a->hw, head_n, 2, 0.0);
     double y3 = wls_poly(hx, hy, a->hw, head_n, 3, 0.0);
     double hy_min = hy[0], hy_max = hy[0];
-    for (int i = 1; i < head_n; i++)
+    for (int i = 1; i < head_n; i++) 
     {
         if (hy[i] < hy_min) hy_min = hy[i];
         if (hy[i] > hy_max) hy_max = hy[i];
@@ -481,14 +505,14 @@ ExtrapolationResult extrapolate_y_at_0(EXTRAP0 a, const double *x, const double 
     result.y_linear    = y1;
     result.y_quadratic = y2;
     result.y_cubic     = y3;
-    if (spread <= agree_tol)
+    if (spread <= agree_tol) 
     {
-        result.y_at_1     = y2;
+        result.y_at_1     = y2;    
         result.confidence = EXTRAP_CONFIDENT;
-    }
-    else
+    } 
+    else 
     {
-        result.y_at_1     = y1;
+        result.y_at_1     = y1;    
         result.confidence = EXTRAP_LOW_CONFIDENCE;
     }
     return result;

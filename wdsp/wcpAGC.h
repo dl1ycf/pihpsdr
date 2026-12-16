@@ -2,7 +2,7 @@
 
 This file is part of a program that implements a Software-Defined Radio.
 
-Copyright (C) 2011, 2012, 2013 Warren Pratt, NR0V
+Copyright (C) 2011, 2012, 2013, 2026 Warren Pratt, NR0V
 
 This program is free software; you can redistribute it and/or
 modify it under the terms of the GNU General Public License
@@ -18,9 +18,9 @@ You should have received a copy of the GNU General Public License
 along with this program; if not, write to the Free Software
 Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 
-The author can be reached by email at
+The author can be reached by email at  
 
-warren@wpratt.com
+warren@pratt.one
 
 */
 
@@ -33,73 +33,7 @@ warren@wpratt.com
 #define RB_SIZE				(int)(MAX_SAMPLE_RATE * MAX_N_TAU * MAX_TAU_ATTACK + 1)
 
 
-typedef struct _wcpagc
-{
-	int run;
-	int mode;
-	int pmode;
-	double* in;
-	double* out;
-	int io_buffsize;
-	double sample_rate;
-
-	double tau_attack;
-	double tau_decay;
-	int n_tau;
-	double max_gain;
-	double var_gain;
-	double fixed_gain;
-	double min_volts;
-	double max_input;
-	double out_targ;
-	double out_target;
-	double inv_max_input;
-	double slope_constant;
-
-	double gain;
-	double inv_out_target;
-
-	int out_index;
-	int in_index;
-	int attack_buffsize;
-
-	double* ring;
-	double* abs_ring;
-	int ring_buffsize;
-	double ring_max;
-
-	double attack_mult;
-	double decay_mult;
-	double volts;
-	double save_volts;
-	double out_sample[2];
-	double abs_out_sample;
-	int state;
-
-	double tau_fast_backaverage;
-	double fast_backmult;
-	double onemfast_backmult;
-	double fast_backaverage;
-	double tau_fast_decay;
-	double fast_decay_mult;
-	double pop_ratio;
-
-	int hang_enable;
-	double hang_backaverage;
-	double tau_hang_backmult;
-	double hang_backmult;
-	double onemhang_backmult;
-	int hang_counter;
-	double hangtime;
-	double hang_thresh;
-	double hang_level;
-
-	double tau_hang_decay;
-	double hang_decay_mult;
-	int decay_type;
-} wcpagc, *WCPAGC;
-
-extern void loadWcpAGC (WCPAGC a);
+typedef struct _wcpagc* WCPAGC;
 
 extern void xwcpagc (WCPAGC a);
 
@@ -138,10 +72,13 @@ extern void setSamplerate_wcpagc (WCPAGC a, int rate);
 
 extern void setSize_wcpagc (WCPAGC a, int size);
 
-// RXA Properties
+extern void setRun_wcpagc (WCPAGC a, int run);
 
-// [Exported (PORT) functions of this module that nothing else in WDSP, nor
-// ChannelMaster, calls are declared only in wdsp.h, the public header.]
+extern void setMaxGain_wcpagc (WCPAGC a, double max_gain);
+
+extern int* getRunPtr_wcpagc (WCPAGC a);
+
+extern double* getGainPtr_wcpagc (WCPAGC a);
 
 #endif
 

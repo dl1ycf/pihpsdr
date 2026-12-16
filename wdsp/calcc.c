@@ -132,13 +132,13 @@ typedef struct _calcc
 	int     s_y_pin_valid;
 	int     s_pin_cycle;
 
-	double* m_prev_sol;		// ACCEPTED solution:  the averaged solution of the last
-	double* c_prev_sol;		//   pass that passed every check, on the solution-check
-	double* s_prev_sol;		//   grid; written only at COMMIT in calc()
+	double* m_prev_sol;		// accepted solution, magnitude (the last pass passing every check)
+	double* c_prev_sol;		// accepted solution, cosine
+	double* s_prev_sol;		// accepted solution, sine;  written only at COMMIT in calc ()
 	int     scheck_valid;	// 1 when the accepted solution above is valid
-	double* m_last;			// LAST RAW FIT:  the previous pass's raw fit, on the
-	double* c_last;			//   solution-check grid, used to confirm that a deviation
-	double* s_last;			//   persists (see scheck())
+	double* m_last;			// last raw fit, magnitude (confirms a deviation persists;  scheck ())
+	double* c_last;			// last raw fit, cosine
+	double* s_last;			// last raw fit, sine
 	int     last_valid;		// 1 when the last raw fit above is valid
 	int     reseed_count;	// times a confirmed change re-seeded the averages (diagnostic)
 	int     hold_count;		// passes whose fit was held out of the averages (diagnostic)
@@ -206,15 +206,23 @@ typedef struct _calcc
 		CurveEMA      m_calavg_save, c_calavg_save, s_calavg_save;
 	} util;
 	HANDLE hCorrChangeExited;
+	int corr_thread;
+	int capture_count;
+	double coll_xtop;					// TOP-BUCKET REACH, this collection:  largest |iqc input|
+	double coll_ztop;					// largest |iqc output|
+	double coll_obspk;					// largest reference magnitude received (|tx| * hw_scale)
+	int    coll_grow;					// ctrl.count when coll_xtop or coll_ztop last grew;  pscc ()'s, under cs_update
 } calcc, * CALCC;
 
-void __cdecl doPSCorrChange(void* arg);
+static void __cdecl doPSCorrChange(void* arg);
 
 void print_FitResult_and_Data(CALCC a, char* type, int printWhat);
 
 void print_OriginalAndFitSamples(CALCC a);
 
 void print_EQ_Samples(CALCC a);
+
+static void capture_calibration (CALCC a, int eq_used);
 
 #define SAMPLE_NBUCKS			  16           
 #define SAMPLE_ACCEPT_OVERRANGE	  1             
@@ -284,6 +292,13 @@ void print_EQ_Samples(CALCC a);
 #define PS_NF_IRLS_ITERS          2                          
 #define PS_NF_IRLS_EPSILON        1e-6                     
 
+#define PS_NF_CV_SPARE_ENDS       1
+#define PS_NF_OUTLIER_MIN_PER_SPAN 2
+#define PS_NF_IRLS_SQRT           1
+
+#define PS_CAPTURE_N              0
+#define PS_CAPTURE_DIR            ""
+
 #define PS_NF_MAG_YMIN            0.0                   
 #define PS_NF_MAG_YMAX            0.0
 #define PS_NF_PHS_YMIN           (-1.05)         
@@ -304,11 +319,11 @@ void print_EQ_Samples(CALCC a);
 #define EXTREMA_X_HI              0.85		       
 
 #define SCHECK_PTS                40             
-#define SCHECK_X_LO               0.05			// solution-check grid runs from here to 1.0 (see scheck())
-#define SCHECK_TOL_LO             0.05			// raw-fit deviation that is not blended in unless confirmed
-#define SCHECK_TOL_HI             0.30			// raw-fit deviation that is rejected unless confirmed
-#define SCHECK_NOISE_MULT         3.0			// attention threshold, in multiples of the typical deviation
-#define SCHECK_NOISE_ALPHA        0.10			// averaging weight for the typical deviation
+#define SCHECK_X_LO               0.05
+#define SCHECK_TOL_LO             0.05
+#define SCHECK_TOL_HI             0.30
+#define SCHECK_NOISE_MULT         3.0
+#define SCHECK_NOISE_ALPHA        0.10
 #define TOP_BUCKET_PTS            100          
 #define DEADLOCK_MIN_FRAC         0.06           
 #define SC_IDENTITY_PTS           20           
@@ -782,114 +797,9 @@ static double detect_clean_boundary(DCBY a, const double* x, const double* y,
 	return result;
 }
 
-// ------------------------------------------------------------------------------
-// SOLUTION CHECK:  this pass's raw fit against the accepted solution, with
-// confirmation of real changes.
-//
-// [Through 2.11, scheck() compared this pass's AVERAGED solution with the
-// previous pass's averaged solution, tolerance 0.10.  The control-point
-// average moves only 10% of the way toward each new fit, so that comparison
-// saw one tenth of a new fit's deviation:  it tripped only when a fit
-// differed from the average by about 1.0.  A smaller glitch passed, entered
-// the average at 10% weight and was applied, and then took tens of passes to
-// decay.  A larger one was rejected, but its fit had already been blended
-// into the averages, which could make the following good passes fail too
-// and end in LRESET.  A real change of operating conditions migrated at
-// only 10% per pass, or, if large, failed three times and reset with the
-// correction turned off.]
-//
-// Here each pass's RAW fit (before averaging) is compared with:
-//
-//   the ACCEPTED solution:  the averaged solution of the last pass that passed
-//       every check (m_prev_sol, c_prev_sol, s_prev_sol; written only at
-//       COMMIT in calc()).  Its largest deviation is 'dev_acc'.
-//
-//   the LAST RAW FIT:  the previous pass's raw fit (m_last, c_last, s_last).
-//       Its largest deviation is 'dev_last'.
-//
-// Both use SCHECK_PTS points from x = SCHECK_X_LO to 1.0, on all three curves.
-// The region below SCHECK_X_LO is left out because there the curves are
-// governed by the left-end pin rather than by data.
-//
-// A deviation from the accepted solution is either a glitch (one bad pass) or
-// a real change of operating conditions (an amplifier switched in or out, an
-// antenna or load changed, and so on).  Neither this code nor the console can
-// tell which from a single pass.  The difference is that a real change
-// PERSISTS:  after a change, consecutive fits agree with EACH OTHER, but not
-// with the accepted solution.  Fit noise does not do that:  two noisy fits
-// typically differ from each other at least as much as each differs from the
-// (averaged) accepted solution.
-//
-// A deviation needs attention only if it is larger than the fit noise.  The
-// attention threshold 'thr' therefore adapts to the noise:
-//
-//       thr = max(SCHECK_TOL_LO, SCHECK_NOISE_MULT * dev_typ),  at most SCHECK_TOL_HI
-//
-// where dev_typ (scheck_dev_typ) is a running average of dev_acc, i.e. of how far
-// raw fits normally stray from the accepted solution.  With clean feedback,
-// dev_typ is about 0.01 and thr is SCHECK_TOL_LO, so even small changes are
-// noticed; with poor feedback SNR or TX/RX misalignment, thr rises above the
-// fit noise, so that noisy passes are not taken for changes.
-//
-// The four outcomes:
-//
-//   dev_acc <= thr:
-//       return 0:  normal pass; the fit is blended into the averages.
-//
-//   dev_acc > thr, and dev_last <= min(SCHECK_TOL_HI, dev_acc / 2):
-//       return 1:  this fit and the previous one agree with each other, and
-//       both differ from the accepted solution:  conditions have changed.
-//       The averages are re-seeded from this pass's fit and the new solution
-//       is applied directly ('reseed' in calc()).
-//
-//   dev_acc > SCHECK_TOL_HI, not confirmed:
-//       return 2:  this pass is rejected and nothing is committed (except
-//       that the left-end pins are restarted; see PINS).  Reported as
-//       'Solution Deviation', binfo[6] bit 0b0001, as before.  A glitch is
-//       thus kept out entirely; after a real change, the next pass confirms.
-//
-//   thr < dev_acc <= SCHECK_TOL_HI, not confirmed:
-//       return 3:  HOLD.  This pass's fit is kept out of the averages, but the
-//       pass is NOT a failure:  the accepted average is re-applied unchanged
-//       ('hold' in calc()).  A moderate glitch is thus kept out entirely; if
-//       the deviation persists, the next pass confirms it and re-seeds.
-//       [Such passes are not rejected because, with poor feedback SNR or TX/RX
-//       misalignment, fit noise reaches this range now and then; rejecting
-//       those passes would risk three failures in a row, i.e. LRESET.  Holding
-//       them costs nothing but leaving that pass out of the average.]
-//
-// In every case this pass's raw fit becomes the LAST RAW FIT for the next pass.
-// Large deviations that never agree with each other are rejected pass after
-// pass, and three rejections in a row cause LRESET, as before.  While passes
-// are being rejected, iqc keeps the correction it already has.
-//
-// PINS:  each fit is pinned at x = 0 to an AVERAGED pin value (10% per pass
-// after warm-up).  After a real change that average still reflects the old
-// conditions, so the next fits would be pinned to a stale value.  Restarting
-// the pins (y_pin_valid = 0) makes the next pass use its own extrapolated pin
-// value, followed by the usual warm-up (EXTP0_PIN_WARMUP_CYCLES passes at
-// EXTP0_PIN_WARMUP_ALPHA).  This is done on a rejection here and on a reseed
-// at COMMIT.  If a rejection was a glitch, the only cost is that the pins
-// re-warm from fresh data.
-//
-// TOLERANCES:  in simulation, raw fits differ from the accepted solution by
-// about 0.01 in clean conditions; with poor feedback SNR or TX/RX misalignment
-// the median is 0.02 - 0.05 and the largest about 0.10, with a rare 0.30; steady
-// amplifier drift gives about 0.07.  A small load change (more compression and
-// +5 deg AM/PM) gives about 0.07, a moderate one (+10 deg) about 0.15, and a
-// 20 deg change of loop phase about 0.3.  Two tests together separate a change
-// from fit noise:  the deviation must exceed the noise-scaled threshold, and
-// two consecutive fits must agree with each other (dev_last at most half of
-// dev_acc).  dev_typ is updated on every pass that reaches this check except
-// rejected ones.  LRESET sets it to zero; the first check after that starts it
-// at that pass's dev_acc, so the threshold reflects the conditions at once.
-// ------------------------------------------------------------------------------
-
 static void scheck_eval_raw(NS_WS ws, const NF_Curve* nurb, const NF_FitResult* res,
 	double y0, double* out)
-{	// this pass's raw fit, on the solution-check grid, through a temporary spline.
-	// [If the temporary spline cannot be built, ns_eval_near_clamped() returns
-	// 0.0; the pass then deviates, and the real ns_build() in calc() fails too.]
+{
 	NS_Spline* t = ns_build(ws, nurb, res, 0);
 	double py = y0;
 	for (int k = 0; k < SCHECK_PTS; k++)
@@ -902,8 +812,7 @@ static void scheck_eval_raw(NS_WS ws, const NF_Curve* nurb, const NF_FitResult* 
 }
 
 static void scheck_store_accepted(CALCC a)
-{	// record this pass's averaged solution as the accepted solution.
-	// Called at COMMIT, when a->m_spline etc. hold the averaged solution.
+{
 	double m_py = a->m_calavg.ys[0];
 	double c_py = a->c_calavg.ys[0];
 	double s_py = a->s_calavg.ys[0];
@@ -918,11 +827,10 @@ static void scheck_store_accepted(CALCC a)
 }
 
 static int scheck(CALCC a)
-{	// called from calc() BEFORE the control-point averaging, while a->m_nurb,
-	// a->c_nurb, and a->s_nurb still hold this pass's raw fits
+{
 	double m_raw[SCHECK_PTS], c_raw[SCHECK_PTS], s_raw[SCHECK_PTS];
-	double dev_acc  = 0.0;		// largest deviation from the accepted solution
-	double dev_last = 1.0e30;	// largest deviation from the last raw fit (none:  huge)
+	double dev_acc  = 0.0;
+	double dev_last = 1.0e30;
 	int    result;
 	scheck_eval_raw(a->m_ns_ws, a->m_nurb, a->m_nfres, a->m_calavg.ys[0], m_raw);
 	scheck_eval_raw(a->c_ns_ws, a->c_nurb, a->c_nfres, a->c_calavg.ys[0], c_raw);
@@ -943,38 +851,38 @@ static int scheck(CALCC a)
 			dev_last = fmax(dev_last, fabs(s_raw[k] - a->s_last[k]));
 		}
 	}
-	double typ = (a->scheck_dev_typ == 0.0) ? dev_acc : a->scheck_dev_typ;	// first pass:  start here
+	double typ = (a->scheck_dev_typ == 0.0) ? dev_acc : a->scheck_dev_typ;
 	double thr = fmin(SCHECK_TOL_HI, fmax(SCHECK_TOL_LO, SCHECK_NOISE_MULT * typ));
 	if (dev_acc <= thr)
-		result = 0;										// normal pass
+		result = 0;
 	else if (dev_last <= fmin(SCHECK_TOL_HI, 0.5 * dev_acc))
 	{
 		dprintf("***** PS: Solution Deviation %.3f confirmed, new solution adopted\n", dev_acc);
-		result = 1;										// confirmed change:  re-seed
+		result = 1;
 	}
 	else if (dev_acc > SCHECK_TOL_HI)
 	{
-		a->m_y_pin_valid = 0;							// restart the pins (see PINS above)
+		a->m_y_pin_valid = 0;
 		a->c_y_pin_valid = 0;
 		a->s_y_pin_valid = 0;
 		dprintf("***** PS: Solution Deviation %.3f\n", dev_acc);
-		result = 2;										// rejected
+		result = 2;
 	}
 	else
 	{
 		a->hold_count++;
-		result = 3;										// moderate, not (yet) confirmed:  hold
+		result = 3;
 	}
-	if (result != 2)									// track the typical deviation (fit noise);
-	{													//   the first pass after a reset starts it
+	if (result != 2)
+	{
 		if (a->scheck_dev_typ == 0.0)
 			a->scheck_dev_typ = dev_acc;
 		else
 			a->scheck_dev_typ = SCHECK_NOISE_ALPHA * dev_acc
 			                  + (1.0 - SCHECK_NOISE_ALPHA) * a->scheck_dev_typ;
 	}
-	memcpy(a->m_last, m_raw, SCHECK_PTS * sizeof(double));	// this fit is the next pass's
-	memcpy(a->c_last, c_raw, SCHECK_PTS * sizeof(double));	//   'last raw fit'
+	memcpy(a->m_last, m_raw, SCHECK_PTS * sizeof(double));
+	memcpy(a->c_last, c_raw, SCHECK_PTS * sizeof(double));
 	memcpy(a->s_last, s_raw, SCHECK_PTS * sizeof(double));
 	a->last_valid = 1;
 	return result;
@@ -1018,6 +926,8 @@ static double top_bucket_useful_frac(const CurveEMA* m, double bottom)
 		dprintf("***** PS: Top Bucket Available Fraction = %.4f\n", frac_top_bucket);
 	return frac_top_bucket;
 }
+
+#define PS_REACH_HOLD		0.5
 
 static void size_calcc (CALCC a)
 {
@@ -1269,13 +1179,33 @@ CALCC create_calcc (int channel, int runcal, int size, int rate, double hw_scale
 		a->SemsPSCorr[i] = CreateSemaphoreW(0, 0, 1, 0);
 	}
 	a->hCorrChangeExited = CreateEvent(NULL, FALSE, FALSE, NULL);
-	_beginthread(doPSCorrChange, 0, (void*)a);
+	a->corr_thread = (_beginthread(doPSCorrChange, 0, (void*)a) != (uintptr_t)-1);
+	if (!a->corr_thread)
+		dprintf ("WDSP:  PureSignal (channel %d):  its correction thread could not be started\n", a->channel);
 	return a;
 }
 
 void destroy_calcc (CALCC a)
 {
 	IQC b = txa[a->channel].iqc.p;
+	int exited = !a->corr_thread;
+	const double end = wdsp_seconds () + 5.0;
+
+	for (int i = 0; i < 4; i++)
+		while (WaitForSingleObject(a->SemsPSCorr[i], 0) == WAIT_OBJECT_0);
+	ReleaseSemaphore(a->SemsPSCorr[4], 1, 0);
+	while (!exited && wdsp_seconds () < end)
+	{
+		clearBusy_iqc(b);
+		if (WaitForSingleObject(a->hCorrChangeExited, 10) == WAIT_OBJECT_0)
+			exited = 1;
+	}
+	if (exited)
+	{
+		for (int i = 0; i < 5; i++)
+			CloseHandle(a->SemsPSCorr[i]);
+		CloseHandle(a->hCorrChangeExited);
+	}
 
 	ns_free(a->util.m_spline_restore); a->util.m_spline_restore = NULL;
 	ns_free(a->util.c_spline_restore); a->util.c_spline_restore = NULL;
@@ -1283,13 +1213,6 @@ void destroy_calcc (CALCC a)
 	ns_free(a->util.m_spline_save);    a->util.m_spline_save = NULL;
 	ns_free(a->util.c_spline_save);    a->util.c_spline_save = NULL;
 	ns_free(a->util.s_spline_save);    a->util.s_spline_save = NULL;
-
-	for (int i = 0; i < 4; i++)
-		while (WaitForSingleObject(a->SemsPSCorr[i], 0) == WAIT_OBJECT_0);
-	InterlockedBitTestAndReset(&b->busy, 0);
-	ReleaseSemaphore(a->SemsPSCorr[4], 1, 0);
-	WaitForSingleObject(a->hCorrChangeExited, 500);
-	CloseHandle(a->hCorrChangeExited);
 
 	ns_free(a->m_spline); a->m_spline = NULL;
 	ns_free(a->c_spline); a->c_spline = NULL;
@@ -1329,13 +1252,18 @@ static void calc (CALCC a)
 	a->c_nurb = NULL;
 	a->s_nurb = NULL;
 	
-	a->ctrl.env_maxtx = 0.0;
-	for (int i = 0; i < a->nsamps; i++)
 	{
-		a->env_TX[i]  = b->smps[i].envTX;
-		a->env_RX[i]  = b->smps[i].envRX;
-		a->norm_TX[i] = b->smps[i].normTX;
-		if (a->env_TX[i] > a->ctrl.env_maxtx) a->ctrl.env_maxtx = a->env_TX[i];
+		double maxtx = 0.0;
+		for (int i = 0; i < a->nsamps; i++)
+		{
+			a->env_TX[i]  = b->smps[i].envTX;
+			a->env_RX[i]  = b->smps[i].envRX;
+			a->norm_TX[i] = b->smps[i].normTX;
+			if (a->env_TX[i] > maxtx) maxtx = a->env_TX[i];
+		}
+		EnterCriticalSection (&txa[a->channel].calcc.cs_update);
+		a->ctrl.env_maxtx = maxtx;
+		LeaveCriticalSection (&txa[a->channel].calcc.cs_update);
 	}
 
 	ExtrapolationResult Extrapolate_Res = extrapolate_y_at_1(a->m_extrap1, a->norm_TX, a->env_RX, a->nsamps);
@@ -1401,6 +1329,8 @@ static void calc (CALCC a)
 		a->eq_n = equalize_density(a);
 		if (a->eq_n >= EQ_MIN_PTS) eq_used = 1;
 	}
+	if (PS_CAPTURE_N > 0 && a->capture_count < PS_CAPTURE_N)
+		capture_calibration (a, eq_used);
 
 	for (int k = 0; k < a->nsamps; k++)
 	{
@@ -1465,6 +1395,9 @@ static void calc (CALCC a)
 	a->m_config->min_pts_per_ctrl    = PS_NF_MIN_PTS_PER_CTRL;
 	a->m_config->irls_iters          = PS_NF_IRLS_ITERS;
 	a->m_config->irls_epsilon        = PS_NF_IRLS_EPSILON;
+	a->m_config->cv_spare_ends       = PS_NF_CV_SPARE_ENDS;
+	a->m_config->outlier_min_per_span= PS_NF_OUTLIER_MIN_PER_SPAN;
+	a->m_config->irls_sqrt_weights   = PS_NF_IRLS_SQRT;
 	a->m_config->y_min               = PS_NF_MAG_YMIN;
 	a->m_config->y_max               = PS_NF_MAG_YMAX;
 	a->m_ctrl_n = a->m_config->n_ctrl;
@@ -1543,6 +1476,9 @@ static void calc (CALCC a)
 	a->c_config->min_pts_per_ctrl    = PS_NF_MIN_PTS_PER_CTRL;
 	a->c_config->irls_iters          = PS_NF_IRLS_ITERS;
 	a->c_config->irls_epsilon        = PS_NF_IRLS_EPSILON;
+	a->c_config->cv_spare_ends       = PS_NF_CV_SPARE_ENDS;
+	a->c_config->outlier_min_per_span= PS_NF_OUTLIER_MIN_PER_SPAN;
+	a->c_config->irls_sqrt_weights   = PS_NF_IRLS_SQRT;
 	a->c_config->y_min               = PS_NF_PHS_YMIN;
 	a->c_config->y_max               = PS_NF_PHS_YMAX;
 	a->c_ctrl_n = a->c_config->n_ctrl;
@@ -1621,6 +1557,9 @@ static void calc (CALCC a)
 	a->s_config->min_pts_per_ctrl    = PS_NF_MIN_PTS_PER_CTRL;
 	a->s_config->irls_iters          = PS_NF_IRLS_ITERS;
 	a->s_config->irls_epsilon        = PS_NF_IRLS_EPSILON;
+	a->s_config->cv_spare_ends       = PS_NF_CV_SPARE_ENDS;
+	a->s_config->outlier_min_per_span= PS_NF_OUTLIER_MIN_PER_SPAN;
+	a->s_config->irls_sqrt_weights   = PS_NF_IRLS_SQRT;
 	a->s_config->y_min               = PS_NF_PHS_YMIN;
 	a->s_config->y_max               = PS_NF_PHS_YMAX;
 	a->s_ctrl_n = a->s_config->n_ctrl;
@@ -1639,59 +1578,13 @@ static void calc (CALCC a)
 		goto cleanup;
 	}
 
-	// ------------------------------------------------------------------------------
-	// COLD-START GUARDS
-	//
-	// On the first pass after a reset (a control-point average not yet valid),
-	// this pass's fit becomes the seed of the average, and every later pass is
-	// blended into it at only 10% per pass.  A bad seed therefore lingers for
-	// many passes.  The most likely way for a first pass to go wrong is at the
-	// left end of a curve, where the data are sparse and the curve is pinned to
-	// a value extrapolated to x = 0.  So, before anything is seeded, the left
-	// end of each fit is checked at x = 0.04:
-	//
-	//   magnitude:  must not exceed COLD_START_LEFT_MAX (1.8).  [The magnitude
-	//               pre-filter already discards data with ym > 1.8, so a fit
-	//               above that value at x = 0.04 is not supported by data.]
-	//   cos, sin:   |value| must not exceed 1.1.  [The phase fits are also range
-	//               checked inside the fitter (+/-1.05 plus a margin), so these
-	//               two will rarely trip; they are kept as a backstop.]
-	//
-	// HISTORY:  through 2.11 these guards were inside the control-point
-	// averaging blocks below and evaluated a->m_spline, a->c_spline and
-	// a->s_spline.  Those pointers are always NULL when calc() reaches that
-	// point:  this pass's splines are not built until after the averaging, a
-	// failed pass frees them in 'cleanup', a good pass hands them to iqc in
-	// doPSCorrChange() and sets them to NULL, and LRESET frees them.
-	// ns_eval_near_clamped() returns 0.0 for a NULL spline, so the guards could
-	// never trip.  (Same in 2.00.)
-	//
-	// Here the curves are evaluated through TEMPORARY splines built from this
-	// pass's fits.  On a cold pass the fits ARE what the averages will be
-	// seeded with (the seeding copies the fit's control points unchanged), so
-	// this is exactly the curve the original guards were meant to test.
-	//
-	// The guards reject before anything is seeded:  the pin averages and the
-	// three control-point averages are written only at COMMIT, after every
-	// check has passed.  (Inside the averaging blocks, where the guards used to
-	// be, a cos or sin rejection would have come after the magnitude average
-	// was already seeded, and after the pins were committed.)
-	//
-	// All three are evaluated before rejecting, so that every failing curve
-	// gets its bit:  binfo[1], binfo[2], binfo[3] bit 0b00100000, as before.
-	// A rejection counts as a failed calibration like any other (three in a
-	// row cause LRESET).  The temporary splines are freed immediately.  If a
-	// temporary spline cannot be built, ns_eval_near_clamped() returns 0.0 and
-	// the guard passes; the real ns_build() below then fails and reports the
-	// error in the usual way (binfo[x] bit 0b0100).
-	// ------------------------------------------------------------------------------
 	{
-		const double COLD_START_LEFT_MAX = 1.8;		// magnitude limit at x = 0.04
-		const double COLD_START_COS_MAX  = 1.1;		// |cos| limit at x = 0.04
-		const double COLD_START_SIN_MAX  = 1.1;		// |sin| limit at x = 0.04
-		NS_Spline* cold;							// temporary spline from this pass's fit
-		double left_val;							// fit value at x = 0.04
-		if (!a->m_ctrl_ema_valid)					// magnitude average not yet seeded
+		const double COLD_START_LEFT_MAX = 1.8;
+		const double COLD_START_COS_MAX  = 1.1;
+		const double COLD_START_SIN_MAX  = 1.1;
+		NS_Spline* cold;
+		double left_val;
+		if (!a->m_ctrl_ema_valid)
 		{
 			cold = ns_build(a->m_ns_ws, a->m_nurb, a->m_nfres, 0);
 			left_val = ns_eval_near_clamped(cold, 0.04, a->m_calavg.ys[0]);
@@ -1699,7 +1592,7 @@ static void calc (CALCC a)
 			if (left_val > COLD_START_LEFT_MAX)
 				a->binfo[1] |= 0b00100000;
 		}
-		if (!a->c_ctrl_ema_valid)					// cos average not yet seeded
+		if (!a->c_ctrl_ema_valid)
 		{
 			cold = ns_build(a->c_ns_ws, a->c_nurb, a->c_nfres, 0);
 			left_val = ns_eval_near_clamped(cold, 0.04, a->c_calavg.ys[0]);
@@ -1707,7 +1600,7 @@ static void calc (CALCC a)
 			if (fabs(left_val) > COLD_START_COS_MAX)
 				a->binfo[2] |= 0b00100000;
 		}
-		if (!a->s_ctrl_ema_valid)					// sin average not yet seeded
+		if (!a->s_ctrl_ema_valid)
 		{
 			cold = ns_build(a->s_ns_ws, a->s_nurb, a->s_nfres, 0);
 			left_val = ns_eval_near_clamped(cold, 0.04, a->s_calavg.ys[0]);
@@ -1715,51 +1608,24 @@ static void calc (CALCC a)
 			if (fabs(left_val) > COLD_START_SIN_MAX)
 				a->binfo[3] |= 0b00100000;
 		}
-		// binfo[1..3] are known to be zero on entry here (any earlier failure
-		// has already jumped to 'cleanup'), so this tests only the bits set above
 		if ((a->binfo[1] | a->binfo[2] | a->binfo[3]) & 0b00100000)
 			goto cleanup;
 	}
 
-	// ------------------------------------------------------------------------------
-	// SOLUTION CHECK on this pass's raw fits (see scheck()).  Done only when the
-	// averages are established and an accepted solution exists.  On a cold pass
-	// there is nothing to compare with; the cold-start guards above apply.
-	//
-	// [The pin averages used to be committed here, before any of the checks
-	// below.  They are now committed at COMMIT, with the control-point averages.]
-	// ------------------------------------------------------------------------------
-	int reseed = 0;		// 1:  confirmed change; re-seed the averages from this pass's fit
-	int hold   = 0;		// 1:  unconfirmed moderate deviation; keep this pass's fit out
+	int reseed = 0;
+	int hold   = 0;
 	if (a->m_ctrl_ema_valid && a->c_ctrl_ema_valid && a->s_ctrl_ema_valid && a->scheck_valid)
 	{
 		int sc = scheck(a);
 		if (sc == 2)
 		{
-			a->binfo[6] |= 0b0001;		// 'Solution Deviation', as before
+			a->binfo[6] |= 0b0001;
 			goto cleanup;
 		}
 		reseed = (sc == 1);
 		hold   = (sc == 3);
 	}
 
-	// ------------------------------------------------------------------------------
-	// CONTROL-POINT AVERAGES
-	//
-	// The averaged control points are formed here, in the fit's own control-
-	// point arrays (a->m_nurb etc.), which the splines below are built from.  The
-	// stored averages (a->m_ctrl_ema_x/y etc.) are NOT changed here; they are
-	// written only at COMMIT, after every check has passed, so a rejected pass
-	// never enters the averages.  [Through 2.11 they were written here, before
-	// the identity check and scheck(), so a rejected fit still carried 10% weight
-	// into the following passes.]
-	//
-	//   normal pass:  average = alpha * fit + (1 - alpha) * stored average
-	//                 (the same arithmetic as before)
-	//   hold pass:    the stored average, unchanged (this pass's fit is not used)
-	//   cold pass:    this pass's fit, unchanged; it seeds the averages at COMMIT
-	//   reseed pass:  this pass's fit, unchanged; it re-seeds the averages at COMMIT
-	// ------------------------------------------------------------------------------
 	{
 		const double alpha = 0.10;
 		int nc = a->m_nurb->n_ctrl;
@@ -1912,19 +1778,17 @@ static void calc (CALCC a)
 		goto cleanup;
 	}
 
-	// ------------------------------------------------------------------------------
-	// COMMIT:  every check has passed.  Store the averaged control points and the
-	// pins, and record this solution as the accepted solution for the next pass's
-	// scheck().
-	//
-	// On a hold pass there is nothing new to store:  the averages, the pins, and
-	// the accepted solution are left as they are.
-	//
-	// On a reseed pass, the curve averages that iqc uses are restarted as well
-	// (count = 0 makes curve_ema_update() take the new solution directly), so the
-	// curves from the old conditions are not blended into the applied correction;
-	// and the pins are restarted, so they re-warm under the new conditions.
-	// ------------------------------------------------------------------------------
+	{
+		CurveEMA m_try = a->m_calavg;
+		if (reseed && !hold) m_try.count = 0;
+		curve_ema_update(&m_try, a->m_spline);
+		if (top_bucket_useful_frac(&m_try, a->ps_colct->bbtm[SAMPLE_NBUCKS - 1]) < DEADLOCK_MIN_FRAC)
+		{
+			a->binfo[6] |= 0b0010;
+			goto cleanup;
+		}
+	}
+
 	if (!hold)
 	{
 		int nc = a->m_nurb->n_ctrl;
@@ -1963,10 +1827,10 @@ static void calc (CALCC a)
 
 		if (reseed)
 		{
-			a->m_calavg.count = 0;					// iqc's curves take the new solution
-			a->c_calavg.count = 0;					//   directly, not blended with the old
+			a->m_calavg.count = 0;
+			a->c_calavg.count = 0;
 			a->s_calavg.count = 0;
-			a->m_y_pin_valid = 0;					// restart the pins (see PINS in scheck())
+			a->m_y_pin_valid = 0;
 			a->c_y_pin_valid = 0;
 			a->s_y_pin_valid = 0;
 			a->reseed_count++;
@@ -2054,19 +1918,19 @@ cleanup:
 	return;
 }
 
-void __cdecl doPSCorrChange(void* arg)
+static void __cdecl doPSCorrChange(void* arg)
 {
 	CALCC a = (CALCC)arg;
 	uint32_t num_sems = 5;
-	flush_to_zero_on ();		// [this thread runs calc ();  denormal results become zero here;  see wdsp_platform.h]
+	flush_to_zero_on ();
+	wdsp_set_thread_name ("WPSCalcCorr", -1);
 	while (1)
 	{
 		uint32_t waitstat = WaitForMultipleObjects(num_sems, a->SemsPSCorr, FALSE, INFINITE);
-		if ((waitstat >= WAIT_OBJECT_0) && (waitstat < (WAIT_OBJECT_0 + num_sems)))
+		if (waitstat - WAIT_OBJECT_0 < num_sems)
 		{
 			uint32_t index = waitstat - WAIT_OBJECT_0;
 			int error = 0;
-			FILE* file = NULL;
 			IQC b = NULL;
 			switch (index)
 			{
@@ -2159,7 +2023,7 @@ void __cdecl doPSCorrChange(void* arg)
 
 			case 4:
 				b = txa[a->channel].iqc.p;
-				InterlockedBitTestAndReset(&b->busy, 0);
+				clearBusy_iqc(b);
 				SetEvent(a->hCorrChangeExited);
 				return;
 
@@ -2188,13 +2052,14 @@ enum _calcc_state
 PORT
 void pscc (int channel, int size, double* tx, double* rx)
 {
+	if (!unit_open (channel, 1)) return;
 	int i;
 	CALCC a = txa[channel].calcc.p;
 	EnterCriticalSection (&txa[channel].calcc.cs_update);
 	if (a->runcal)
 	{
 		a->size = size;
-		if (InterlockedAnd (&a->mox, 1) && (a->txdelay->tdelay != 0.0 || a->rxdelay->tdelay != 0.0))
+		if (InterlockedAnd (&a->mox, 1) && (GetDelayValue (a->txdelay) != 0.0 || GetDelayValue (a->rxdelay) != 0.0))
 		{
 			SetDelayBuffs (a->rxdelay, a->size, rx, rx);
 			xdelay (a->rxdelay);
@@ -2270,6 +2135,12 @@ void pscc (int channel, int size, double* tx, double* rx)
 				a->ctrl.count = 0;
 				a->ctrl.waitcount = 0;
 				sampleCollectClear(a->ps_colct);
+				InterlockedExchange (&txa[channel].ps_inpeak, 0);
+				InterlockedExchange (&txa[channel].ps_outpeak, 0);
+				a->coll_xtop = 0.0;
+				a->coll_ztop = 0.0;
+				a->coll_obspk = 0.0;
+				a->coll_grow = 0;
 				if (a->ctrl.reset)
 					a->ctrl.state = LRESET;
 				else if (a->ctrl.turnon)
@@ -2291,6 +2162,29 @@ void pscc (int channel, int size, double* tx, double* rx)
 					if (full) break;
 				}
 				a->ctrl.count += a->size;
+				{
+					double pk2 = 0.0, xp, zp;
+					for (i = 0; i < a->size; i++)
+						if (tx[2 * i] * tx[2 * i] + tx[2 * i + 1] * tx[2 * i + 1] > pk2)
+							pk2 = tx[2 * i] * tx[2 * i] + tx[2 * i + 1] * tx[2 * i + 1];
+					if (sqrt (pk2) * a->hw_scale > a->coll_obspk) a->coll_obspk = sqrt (pk2) * a->hw_scale;
+					xp = (double)InterlockedExchange (&txa[channel].ps_inpeak,  0) / IQC_PEAK_SCALE;
+					zp = (double)InterlockedExchange (&txa[channel].ps_outpeak, 0) / IQC_PEAK_SCALE;
+					if (xp > a->coll_xtop * (1.0 + 1.0 / 1024.0) || zp > a->coll_ztop * (1.0 + 1.0 / 1024.0))
+						a->coll_grow = a->ctrl.count;
+					if (xp > a->coll_xtop) a->coll_xtop = xp;
+					if (zp > a->coll_ztop) a->coll_ztop = zp;
+					if (!_InterlockedAnd (&a->ctrl.running, 1))
+						a->info[6] &= ~0b0100;
+					else if (a->coll_ztop > 0.0 && a->ctrl.count - a->coll_grow >= PS_REACH_HOLD * a->rate)
+					{
+						double fl = a->ps_colct->bbtm[SAMPLE_NBUCKS - 1];
+						if (a->coll_obspk < fl && a->coll_xtop * a->coll_obspk >= fl * a->coll_ztop)
+							a->info[6] |= 0b0100;
+						else
+							a->info[6] &= ~0b0100;
+					}
+				}
 				if (a->ctrl.reset)
 					a->ctrl.state = LRESET;
 				else if (a->ctrl.turnon)
@@ -2309,6 +2203,10 @@ void pscc (int channel, int size, double* tx, double* rx)
 				{
 					a->ctrl.count = 0;
 					sampleCollectClear(a->ps_colct);
+					a->coll_xtop = 0.0;
+					a->coll_ztop = 0.0;
+					a->coll_obspk = 0.0;
+					a->coll_grow = 0;
 				}
 				break;
 			case MOXCHECK:
@@ -2338,19 +2236,14 @@ void pscc (int channel, int size, double* tx, double* rx)
 						a->ctrl.state = LRESET;
 					else if (a->ctrl.turnon)
 						a->ctrl.state = LTURNON;
+					else if (a->info[6] & 0b0010)
+					{
+						a->ctrl.state = LRESET;
+					}
 					else if (a->scOK)
 					{
-						if (top_bucket_useful_frac(&a->m_calavg,
-							a->ps_colct->bbtm[SAMPLE_NBUCKS - 1]) < DEADLOCK_MIN_FRAC)
-						{
-							a->ctrl.state = LRESET;
-							a->info[6] |= 2;
-						}
-						else
-						{
-							a->ctrl.bs_count = 0;
-							a->ctrl.state = LDELAY;
-						}
+						a->ctrl.bs_count = 0;
+						a->ctrl.state = LDELAY;
 					}
 					else if (++(a->ctrl.bs_count) >= 3)
 						a->ctrl.state = LRESET;
@@ -2399,10 +2292,10 @@ void pscc (int channel, int size, double* tx, double* rx)
 PORT
 void PSSaveCorr (int channel, char* filename)
 {
+	if (!unit_open (channel, 1)) return;
 	CALCC a;
 	size_t i;
 	if (!filename) return;
-	/* Reject oversized names before modifying the shared buffer. */
 	for (i = 0; i < sizeof(((CALCC)0)->util.save_file); ++i)
 		if (filename[i] == '\0') break;
 	if (i == sizeof(((CALCC)0)->util.save_file)) return;
@@ -2416,10 +2309,10 @@ void PSSaveCorr (int channel, char* filename)
 PORT
 void PSRestoreCorr (int channel, char* filename)
 {
+	if (!unit_open (channel, 1)) return;
 	CALCC a;
 	size_t i;
 	if (!filename) return;
-	/* Reject oversized names before modifying the shared buffer. */
 	for (i = 0; i < sizeof(((CALCC)0)->util.restore_file); ++i)
 		if (filename[i] == '\0') break;
 	if (i == sizeof(((CALCC)0)->util.restore_file)) return;
@@ -2434,6 +2327,7 @@ void PSRestoreCorr (int channel, char* filename)
 PORT
 void SetPSRunCal (int channel, int run)
 {
+	if (!unit_open (channel, 1)) return;
 	CALCC a;
 	EnterCriticalSection (&txa[channel].calcc.cs_update);
 	a = txa[channel].calcc.p;
@@ -2444,6 +2338,7 @@ void SetPSRunCal (int channel, int run)
 PORT
 void SetPSMox (int channel, int mox)
 {
+	if (!unit_open (channel, 1)) return;
 	CALCC a = txa[channel].calcc.p;;
 	if (mox)
 		InterlockedBitTestAndSet (&a->mox, 0);
@@ -2454,6 +2349,7 @@ void SetPSMox (int channel, int mox)
 PORT
 void GetPSInfo (int channel, int *info)
 {
+	if (!unit_open (channel, 1)) return;
 	CALCC a;
 	EnterCriticalSection (&txa[channel].calcc.cs_update);
 	a = txa[channel].calcc.p;
@@ -2464,6 +2360,7 @@ void GetPSInfo (int channel, int *info)
 PORT
 void SetPSReset (int channel, int reset)
 {
+	if (!unit_open (channel, 1)) return;
 	CALCC a;
 	EnterCriticalSection (&txa[channel].calcc.cs_update);
 	a = txa[channel].calcc.p;
@@ -2474,6 +2371,7 @@ void SetPSReset (int channel, int reset)
 PORT
 void SetPSMancal (int channel, int mancal)
 {
+	if (!unit_open (channel, 1)) return;
 	EnterCriticalSection (&txa[channel].calcc.cs_update);
 	txa[channel].calcc.p->ctrl.mancal = mancal;
 	LeaveCriticalSection (&txa[channel].calcc.cs_update);
@@ -2482,6 +2380,7 @@ void SetPSMancal (int channel, int mancal)
 PORT
 void SetPSAutomode (int channel, int automode)
 {
+	if (!unit_open (channel, 1)) return;
 	EnterCriticalSection (&txa[channel].calcc.cs_update);
 	txa[channel].calcc.p->ctrl.automode = automode;
 	LeaveCriticalSection (&txa[channel].calcc.cs_update);
@@ -2490,6 +2389,7 @@ void SetPSAutomode (int channel, int automode)
 PORT
 void SetPSTurnon (int channel, int turnon)
 {
+	if (!unit_open (channel, 1)) return;
 	EnterCriticalSection (&txa[channel].calcc.cs_update);
 	txa[channel].calcc.p->ctrl.turnon = turnon;
 	LeaveCriticalSection (&txa[channel].calcc.cs_update);
@@ -2498,6 +2398,7 @@ void SetPSTurnon (int channel, int turnon)
 PORT
 void SetPSControl (int channel, int reset, int mancal, int automode, int turnon)
 {
+	if (!unit_open (channel, 1)) return;
 	CALCC a;
 	EnterCriticalSection (&txa[channel].calcc.cs_update);
 	a = txa[channel].calcc.p;
@@ -2511,6 +2412,7 @@ void SetPSControl (int channel, int reset, int mancal, int automode, int turnon)
 PORT
 void SetPSLoopDelay (int channel, double delay)
 {
+	if (!unit_open (channel, 1)) return;
 	CALCC a;
 	EnterCriticalSection (&txa[channel].calcc.cs_update);
 	a = txa[channel].calcc.p;
@@ -2522,6 +2424,7 @@ void SetPSLoopDelay (int channel, double delay)
 PORT
 void SetPSMoxDelay (int channel, double delay)
 {
+	if (!unit_open (channel, 1)) return;
 	CALCC a;
 	EnterCriticalSection (&txa[channel].calcc.cs_update);
 	a = txa[channel].calcc.p;
@@ -2533,6 +2436,7 @@ void SetPSMoxDelay (int channel, double delay)
 PORT
 double SetPSTXDelay (int channel, double delay)
 {
+	if (!unit_open (channel, 1)) return 0.0;
 	CALCC a;
 	double adelay;
 	EnterCriticalSection (&txa[channel].calcc.cs_update);
@@ -2555,6 +2459,7 @@ double SetPSTXDelay (int channel, double delay)
 PORT
 void SetPSHWPeak (int channel, double peak)
 {
+	if (!unit_open (channel, 1)) return;
 	CALCC a;
 	EnterCriticalSection (&txa[channel].calcc.cs_update);
 	a = txa[channel].calcc.p;
@@ -2565,6 +2470,7 @@ void SetPSHWPeak (int channel, double peak)
 PORT
 void GetPSHWPeak (int channel, double* peak)
 {
+	if (!unit_open (channel, 1)) return;
 	EnterCriticalSection (&txa[channel].calcc.cs_update);
 	*peak = 1.0 / txa[channel].calcc.p->hw_scale;
 	LeaveCriticalSection (&txa[channel].calcc.cs_update);
@@ -2573,6 +2479,7 @@ void GetPSHWPeak (int channel, double* peak)
 PORT
 void GetPSMaxTX (int channel, double* maxtx)
 {
+	if (!unit_open (channel, 1)) return;
 	EnterCriticalSection (&txa[channel].calcc.cs_update);
 	*maxtx = txa[channel].calcc.p->ctrl.env_maxtx;
 	LeaveCriticalSection (&txa[channel].calcc.cs_update);
@@ -2583,6 +2490,7 @@ void GetPSDisp (int channel, double* x, double* ym, double* yc, double* ys,
 		double* xm_cor, double* ym_cor, double* xa_cor, double* ya_cor,
 		int* nsamps_out, int* cpts_out, double* phs_ref_deg_out)
 {
+	if (!unit_open (channel, 1)) return;
 	CALCC a = txa[channel].calcc.p;
 	EnterCriticalSection (&a->disp.cs_disp);
 	int disp_nsamps = a->disp.nsamps;
@@ -2603,6 +2511,7 @@ void GetPSDisp (int channel, double* x, double* ym, double* yc, double* ys,
 PORT
 void SetPSFeedbackRate (int channel, int rate)
 {
+	if (!unit_open (channel, 1)) return;
 	CALCC a = txa[channel].calcc.p;
 	EnterCriticalSection (&txa[channel].calcc.cs_update);
 	a->rate = rate;
@@ -2617,7 +2526,7 @@ void SetPSFeedbackRate (int channel, int rate)
 		0,
 		a->rate,
 		20.0e-09,
-		0.0);
+		(a->txdel < 0.0) ? -a->txdel : 0.0);
 	a->txdelay = create_delay (
 		1,
 		0,
@@ -2625,7 +2534,7 @@ void SetPSFeedbackRate (int channel, int rate)
 		0,
 		a->rate,
 		20.0e-09,
-		a->txdel);
+		(a->txdel > 0.0) ? a->txdel : 0.0);
 	LeaveCriticalSection (&txa[channel].calcc.cs_update);
 }
 
@@ -2818,6 +2727,35 @@ void print_OriginalAndFitSamples (CALCC a)
 		}
 		fflush(f);
 		fclose(f);
+	}
+}
+
+static void capture_calibration (CALCC a, int eq_used)
+{
+	char name[512];
+	FILE* f;
+	int n = ++a->capture_count;
+	snprintf (name, sizeof (name), "%sPS_raw_%03d.txt", PS_CAPTURE_DIR, n);
+	if ((f = fopen (name, "w")) != NULL)
+	{
+		fprintf (f, "# PureSignal capture %d of %d (calcc.c, PS_CAPTURE_N)\n", n, PS_CAPTURE_N);
+		fprintf (f, "# hw_scale %.10e\n# rx_scale %.10e\n", a->hw_scale, a->rx_scale);
+		fprintf (f, "# nsamps %d\n# eq_n %d\n# eq_used %d\n", a->nsamps, a->eq_n, eq_used);
+		fprintf (f, "# anchors (m c s) %.6e %.6e %.6e\n", a->m_anchor_ema, a->c_anchor_ema, a->s_anchor_ema);
+		fprintf (f, "# bucket env_tx env_rx x ym yc ys\n");
+		for (int i = 0, k = 0; i < SAMPLE_NBUCKS; i++)
+			for (int j = 0; j < a->ps_colct->tpb[i] && k < a->nsamps; j++, k++)
+				fprintf (f, "%d %.10e %.10e %.10e %.10e %.10e %.10e\n", i,
+					a->ps_colct->smps[k].envTX, a->ps_colct->smps[k].envRX, a->x[k], a->ym[k], a->yc[k], a->ys[k]);
+		fclose (f);
+	}
+	snprintf (name, sizeof (name), "%sPS_eq_%03d.txt", PS_CAPTURE_DIR, n);
+	if ((f = fopen (name, "w")) != NULL)
+	{
+		fprintf (f, "# PureSignal capture %d:  equalized points (eq_used %d)\n# x ym yc ys\n", n, eq_used);
+		for (int i = 0; i < a->eq_n; i++)
+			fprintf (f, "%.10e %.10e %.10e %.10e\n", a->m_eqd[i].x, a->m_eqd[i].y, a->c_eqd[i].y, a->s_eqd[i].y);
+		fclose (f);
 	}
 }
 

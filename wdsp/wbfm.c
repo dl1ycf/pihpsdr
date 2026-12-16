@@ -27,11 +27,80 @@ warren@pratt.one
 #include <limits.h>
 #include "comm.h"
 
-/********************************************************************************************************
-*																										*
-*                                     STEREO ACTIVATION & INDICATOR                                     *
-*																										*
-********************************************************************************************************/
+typedef struct _wbfm
+{
+	int run;
+	int size;
+	double* in;
+	double* out;
+	double rate;
+
+	int run_filin;
+	FIRCORE pfilin;
+	double* filin_out;
+	double flow_filin;
+	double fhigh_filin;
+	int nc_filin;
+
+	double* disc_out;
+	double* fil19_out;
+	double* fil53_out;
+	double* LmR;
+	double* LpR;
+	double* L;
+	double* R;
+
+	double discSave_I;
+	double discSave_Q;
+	double dcb_fc;
+	double dcb_R;
+	double dcbSave_x[2];			// [0] for L, [1] for R
+	double dcbSave_y[2];			// [0] for L, [1] for R
+	double disc_gain_comp;
+	
+	FIRCORE pfil0_15;
+	double flow_fil0_15;
+	double fhigh_fil0_15;
+	int nc_fil0_15;
+
+	FIRCORE pfil19;
+	double flow_fil19;
+	double fhigh_fil19;
+	double magComp_fil19;
+	int nc_fil19;
+
+	FIRCORE pfil23_53;
+	double flow_fil23_53;
+	double fhigh_fil23_53;
+	double magComp_fil23_53;
+	int nc_fil23_53;
+
+	double tau_attack;
+	double n_tau;
+	double targ_mult;
+	double out_targ;
+	int agc_delay;
+	WCPAGC pAGC_Pilot;
+
+	DMPH dmphL;
+	DMPH dmphR;
+
+	INDY pIndy;
+
+	WBSQL psql;
+	int sq_method;			// squelch method (0 or 1)
+	double sq_open;			// squelch threshold (dB)
+
+	int stereo;
+	double sqgain;
+	double mag19;
+	int dmph;
+	int dmph_type;
+
+	SDELAY del15;
+	SDELAY del53;
+
+} wbfm, *WBFM;
 
 
 typedef struct _indy
@@ -63,13 +132,13 @@ static INDY create_indy(int size, double rate, double* pilot)
 	a->pilot = pilot;
 	a->phs_delta = TWOPI * 19000.0 / a->rate;
 	a->phs = 0.0;
-	a->filt_cutoff = 4.0;									// Tune this!
+	a->filt_cutoff = 4.0;
 	a->alpha = (TWOPI * a->filt_cutoff) / a->rate;
 	a->oneMinusAlpha = 1.0 - a->alpha;
 	a->filtIstable = 0.0;
 	a->filtQstable = 0.0;
-	a->low_thresh  = 0.03;									// Tune this!
-	a->high_thresh = 0.06;									// Tune this!
+	a->low_thresh  = 0.03;
+	a->high_thresh = 0.06;
 	a->on_delay_frames  = (int)((0.5 * a->rate)/ a->size);
 	a->off_delay_frames = (int)((1.0 * a->rate)/ a->size);
 	a->consecutive_high_frames = 0;
@@ -131,15 +200,8 @@ static void xindy(INDY a, int* stereo, double* magnitude)
 	}
 	*stereo = a->stereo;
 	*magnitude = mag;
-	//printf("Pilot Mag = %.4e\n", mag);
 }
 
-
-/********************************************************************************************************
-*																										*
-*                                               DE-EMPHASIS                                             *
-*																										*
-********************************************************************************************************/
 
 typedef struct _dmph
 {
@@ -210,12 +272,14 @@ static void flush_dmph(DMPH a)
 	a->y_z1 = 0.0;
 }
 
+static void setValues_dmph(DMPH a, int run, int dmph_type)
+{
+	a->run = run;
+	if (!dmph_type) a->tau = 75.0e-6;
+	else            a->tau = 50.0e-6;
+	calc_dmph(a);
+}
 
-/************************************************************************************************
-*																								*
-*							                  SQUELCH          			    					*
-*																								*
-************************************************************************************************/
 
 typedef struct _bq_section
 {
@@ -235,19 +299,25 @@ typedef struct _noisepower
 	double alpha_release;
 	double pwr;
 	bqs bqsec[2];
+	int ok;
 }nopwr, *NOPWR;
 
-static void calc_bqs(double fs, double f_low, double f_high, bqs bqsec[])
+static int calc_bqs(double fs, double f_low, double f_high, bqs bqsec[])
 {
 	double w_low = 2.0 * fs * tan(PI * f_low / fs);
 	double w_high = 2.0 * fs * tan(PI * f_high / fs);
+	if (!(w_low * w_high > 0.0) || !isfinite(w_low) || !isfinite(w_high))
+	{
+		memset(bqsec, 0, 2 * sizeof(bqs));
+		return 0;
+	}
 	double BW = w_high - w_low;
 	double W0 = sqrt(w_low * w_high);
 	double pole_re[2] = { -sin(PI / 4.0), -sin(3.0 * PI / 4.0) };
 	double pole_im[2] = {  cos(PI / 4.0),  cos(3.0 * PI / 4.0) };
 	double W0sq = W0 * W0;
 	double T = 1.0 / fs;
-	for (int k = 0; k < 2; k++)
+	for (int k = 0; k < 2; k++) 
 	{
 		double a1_a = -BW * pole_re[k];
 		double a2_a = W0sq + BW * BW * (pole_im[k] * pole_im[k]
@@ -263,8 +333,8 @@ static void calc_bqs(double fs, double f_low, double f_high, bqs bqsec[])
 		bqsec[k].b0 = n0 / d0;
 		bqsec[k].b1 = n1 / d0;
 		bqsec[k].b2 = n2 / d0;
-		bqsec[k].a1 = d1 / d0;   /* stored as positive; subtract in   */
-		bqsec[k].a2 = d2 / d0;   /* the difference equation           */
+		bqsec[k].a1 = d1 / d0;
+		bqsec[k].a2 = d2 / d0;
 	}
 	for (int k = 0; k < 2; k++)
 	{
@@ -274,23 +344,7 @@ static void calc_bqs(double fs, double f_low, double f_high, bqs bqsec[])
 		bqsec[k].y_z2 = 0.0;
 	}
 
-	/*printf("4th-order Butterworth Bandpass Filter Coefficients\n");
-	printf("  fs       = %.1f Hz\n", fs);
-	printf("  f_low    = %.1f Hz\n", f_low);
-	printf("  f_high   = %.1f Hz\n", f_high);
-	printf("\n");
-
-	for (int k = 0; k < 2; k++)
-	{
-		printf("Section %d:\n", k);
-		printf("  b0 = % .10f\n", bqsec[k].b0);
-		printf("  b1 = % .10f\n", bqsec[k].b1);
-		printf("  b2 = % .10f\n", bqsec[k].b2);
-		printf("  a1 = % .10f\n", bqsec[k].a1);
-		printf("  a2 = % .10f\n", bqsec[k].a2);
-		printf("\n");
-	}*/
-
+	return 1;
 }
 
 static void init_nopwr(double rate, int size, double* in, nopwr* npwr)
@@ -299,9 +353,9 @@ static void init_nopwr(double rate, int size, double* in, nopwr* npwr)
 	npwr->size = size;
 	npwr->in = in;
 	npwr->buff = (double*)malloc0(npwr->size * sizeof(double));
-	calc_bqs(npwr->rate, 58000.0, 75000.0, npwr->bqsec);
-	npwr->alpha_attack  = exp(-1.0 / (rate * 0.050));	//  50 ms
-	npwr->alpha_release = exp(-1.0 / (rate * 0.500));	// 500 ms
+	npwr->ok = calc_bqs(npwr->rate, 58000.0, 75000.0, npwr->bqsec);
+	npwr->alpha_attack  = exp(-1.0 / (rate * 0.050));
+	npwr->alpha_release = exp(-1.0 / (rate * 0.500));
 	npwr->pwr = 0.0;
 }
 
@@ -356,9 +410,54 @@ typedef struct _wbsql
 	double gain_min;
 	double gain;
 	int sqstate;
+	int method;				// 0: MPX noise; 1: IQ CNR
+	double cnr_open;		// opening threshold (dB)
+	double cnr_hyst;		// hysteresis (dB)
+	double cnr_lo;			// reading limits (dB)
+	double cnr_hi;
+	double cnr_bw_db;		// noise bandwidth correction (dB)
+	int cnr_nblk;			// samples per block (0.5 ms)
+	int cnr_count;			// samples in the current block so far
+	double cnr_m2;			// block sum of |x|^2
+	double cnr_m4;			// block sum of |x|^4
+	double cnr_a_mean;		// per block:  the reading's average (30 ms)
+	double cnr_a_up;		// squelch copy's rise (20 ms)
+	double cnr_a_dn;		// squelch copy's fall (100 ms)
+	double cnr_db;			// signal quality reading (dB)
+	double cnr_sq;			// the squelch's copy
 } wbsql, *WBSQL;
 
-static WBSQL create_wbsquelch(double* in, double rate, int size)
+static void cnr_wbsquelch(WBSQL s, const double* iq)
+{
+	for (int i = 0; i < s->size; i++)
+	{
+		double p = iq[2 * i + 0] * iq[2 * i + 0] + iq[2 * i + 1] * iq[2 * i + 1];
+		s->cnr_m2 += p;
+		s->cnr_m4 += p * p;
+		if (++s->cnr_count == s->cnr_nblk)
+		{
+			double m2 = s->cnr_m2 / s->cnr_nblk;
+			double m4 = s->cnr_m4 / s->cnr_nblk;
+			double s2 = 2.0 * m2 * m2 - m4;
+			double sig = (s2 > 0.0) ? sqrt(s2) : 0.0;
+			double nse = m2 - sig;
+			double db, alpha;
+			if (sig <= 0.0)       db = s->cnr_lo;
+			else if (nse <= 0.0)  db = s->cnr_hi;
+			else                  db = 10.0 * log10(sig / nse) + s->cnr_bw_db;
+			if (!(db >= s->cnr_lo)) db = s->cnr_lo;
+			if (db > s->cnr_hi)     db = s->cnr_hi;
+			s->cnr_db = s->cnr_a_mean * s->cnr_db + (1.0 - s->cnr_a_mean) * db;
+			alpha = (db > s->cnr_sq) ? s->cnr_a_up : s->cnr_a_dn;
+			s->cnr_sq = alpha * s->cnr_sq + (1.0 - alpha) * db;
+			s->cnr_m2 = 0.0;
+			s->cnr_m4 = 0.0;
+			s->cnr_count = 0;
+		}
+	}
+}
+
+static WBSQL create_wbsquelch(double* in, double rate, int size, int method, double cnr_open, double enbw)
 {
 	WBSQL s = (WBSQL)malloc0(sizeof(wbsql));
 	s->in = in;
@@ -367,49 +466,80 @@ static WBSQL create_wbsquelch(double* in, double rate, int size)
 	init_nopwr(s->rate, s->size, s->in, &s->npwr);
 	s->mag19 = 0.0;
 	s->pwrNoise = 0.0;
-	s->pilot_true_thresh = 0.03;					// Tune this!
-	s->pilot_good_thresh = 0.06;					// Tune this!
-	s->noise_high_thresh = 0.50;					// Tune this!
-	s->noise_low_thresh  = 0.15;					// Tune this!
-	s->slew = (double)s->size / (0.05 * s->rate);	// 50ms
-	s->gain_min = 0.050;							// Tune this!
+	s->pilot_true_thresh = 0.03;
+	s->pilot_good_thresh = 0.06;
+	s->noise_high_thresh = 0.50;
+	s->noise_low_thresh  = 0.15;
+	s->slew = (double)s->size / (0.05 * s->rate);
+	s->gain_min = 0.050;
 	s->gain = s->gain_min;
 	s->sqstate = 0;
+	s->method = method;
+	s->cnr_open = cnr_open;
+	s->cnr_hyst = 3.0;
+	s->cnr_lo = -10.0;
+	s->cnr_hi = +50.0;
+	s->cnr_bw_db = 10.0 * log10(enbw / 200000.0);
+	s->cnr_nblk = (int)(0.0005 * s->rate + 0.5);
+	if (s->cnr_nblk < 16) s->cnr_nblk = 16;
+	s->cnr_count = 0;
+	s->cnr_m2 = 0.0;
+	s->cnr_m4 = 0.0;
+	s->cnr_a_mean = exp(-(double)s->cnr_nblk / (0.030 * s->rate));
+	s->cnr_a_up   = exp(-(double)s->cnr_nblk / (0.020 * s->rate));
+	s->cnr_a_dn   = exp(-(double)s->cnr_nblk / (0.100 * s->rate));
+	s->cnr_db = s->cnr_lo;
+	s->cnr_sq = s->cnr_lo;
 	return s;
 }
 
-static void xwbsquelch(WBSQL s, double mag19, double* gain)
+static void xwbsquelch(WBSQL s, double mag19, const double* iq, double* gain)
 {
 	s->mag19 = mag19;
-	s->pwrNoise = nopwrRun(&(s->npwr));
-	int noise_high = (s->pwrNoise > s->noise_high_thresh);
-	int noise_low  = (s->pwrNoise < s->noise_low_thresh);
+	cnr_wbsquelch(s, iq);
+	s->pwrNoise = s->npwr.ok ? nopwrRun(&(s->npwr)) : 0.0;
+	int noise_high = !s->npwr.ok || (s->pwrNoise > s->noise_high_thresh);
+	int noise_low  =  s->npwr.ok && (s->pwrNoise < s->noise_low_thresh);
 	int pilot_present = (s->mag19 > s->pilot_true_thresh);
 	int pilot_good    = (s->mag19 > s->pilot_good_thresh);
 	double gain_target = 0.0;
-	switch (s->sqstate)
+	if (s->method == 1)
 	{
-	case 0:
-		if (noise_low && (pilot_good || !pilot_present))
+		if (s->sqstate == 0)
 		{
-			s->sqstate = 1;
+			if (s->cnr_sq >= s->cnr_open) s->sqstate = 1;
 		}
-		break;
-	case 1:
-		if (noise_high || (pilot_present && !pilot_good))
+		else if (s->cnr_sq < s->cnr_open - s->cnr_hyst)
 		{
 			s->sqstate = 0;
 		}
-		break;
-	default:
-		break;
+	}
+	else
+	{
+		switch (s->sqstate)
+		{
+		case 0:
+			if (noise_low && (pilot_good || !pilot_present))
+			{
+				s->sqstate = 1;
+			}
+			break;
+		case 1:
+			if (noise_high || (pilot_present && !pilot_good))
+			{
+				s->sqstate = 0;
+			}
+			break;
+		default:
+			break;
+		}
 	}
 	if (s->sqstate) gain_target = 1.0;
 	else            gain_target = s->gain_min;
 	if (s->gain < gain_target)
-		s->gain = fmin(s->gain + s->slew, 1.0);
-	else
-		s->gain = fmax(s->gain - s->slew, s->gain_min);
+		s->gain = fmin(s->gain + s->slew, gain_target);
+	else if (s->gain > gain_target)
+		s->gain = fmax(s->gain - s->slew, gain_target);
 	*gain = s->gain;
 }
 
@@ -418,12 +548,6 @@ static void destroy_wbsquelch(WBSQL s)
 	_aligned_free(s->npwr.buff);
 	_aligned_free(s);
 }
-
-/************************************************************************************************
-*																								*
-*							                DELAY           									*
-*																								*
-************************************************************************************************/
 
 typedef struct _sdelay
 {
@@ -444,7 +568,6 @@ static void calc_delay(SDELAY a)
 	a->buff = (double*)malloc0(a->size * sizeof(complex));
 }
 
-// for 'double', not 'complex' data
 static SDELAY create_sdelay(uint32_t dl_size, uint32_t s_delay, uint32_t buff_size, double* in, double* out)
 {
 	SDELAY a = (SDELAY)malloc0(sizeof(sdelay));
@@ -489,12 +612,6 @@ static void flush_sdelay(SDELAY a)
 }
 
 
-/********************************************************************************************************
-*																										*
-*                                     STRUCTURE & BASIC DEMODULATION									*
-*																										*
-********************************************************************************************************/
-
 static void discriminator (WBFM a)
 {
 	double Inew = 0.0;
@@ -503,10 +620,11 @@ static void discriminator (WBFM a)
 	double Qold = 0.0;
 	double phase_diff = 0.0;
 	double out_val = 0.0;
+	double* in = a->run_filin ? a->filin_out : a->in;
 	for (int i = 0; i < a->size; i++)
 	{
-		Inew = a->in[2 * i + 0];
-		Qnew = a->in[2 * i + 1];
+		Inew = in[2 * i + 0];
+		Qnew = in[2 * i + 1];
 		Iold = a->discSave_I;
 		Qold = a->discSave_Q;
 		phase_diff = atan2(Iold * Qnew - Inew * Qold, Inew * Iold + Qnew * Qold);
@@ -518,22 +636,21 @@ static void discriminator (WBFM a)
 	}
 }
 
-static void dc_block(WBFM a)
+static void dc_block(int size, double R, double* buff, double* xsave, double* ysave)
 {
 	double x   = 0.0;
 	double xm1 = 0.0;
 	double y   = 0.0;
 	double ym1 = 0.0;
-	double R   = 0.9995;
-	for (int i = 0; i < a->size; i++)
+	for (int i = 0; i < size; i++)
 	{
-		x = a->disc_out[2 * i + 0];
-		xm1 = a->dcbSave_x;
-		ym1 = a->dcbSave_y;
+		x = buff[i];
+		xm1 = *xsave;
+		ym1 = *ysave;
 		y = x - xm1 + R * ym1;
-		a->dcbSave_x = x;
-		a->dcbSave_y = y;
-		a->disc_out[2 * i + 0] = y;
+		*xsave = x;
+		*ysave = y;
+		buff[i] = y;
 	}
 }
 
@@ -578,11 +695,31 @@ static void combine (int size, double* L, double* R, double* out)
 	}
 }
 
+static int calc_nc (int nc192, double rate, int size)
+{
+	int nc = 1;
+	double target = (double)nc192 * (rate / 192000.0);
+	while (nc < target) nc <<= 1;
+	return (nc > size) ? nc : size;
+}
+
 static void calc_wbfm (WBFM a)
 {
 	double* impulse = NULL;
 
-	// internal buffers
+	a->run_filin = (a->rate >= 384000.0);
+	a->flow_filin = -128000.0;
+	a->fhigh_filin = +128000.0;
+	a->nc_filin = calc_nc(1024, a->rate, a->size);
+	a->filin_out = (double*)malloc0(2 * a->size * sizeof(complex));
+	a->pfilin = NULL;
+	if (a->run_filin)
+	{
+		impulse = fir_bandpass(a->nc_filin, a->flow_filin, a->fhigh_filin, a->rate, 0, 1, 1.0 / (2.0 * a->size));
+		a->pfilin = create_fircore(a->size, a->in, a->filin_out, a->nc_filin, 0, 4, impulse);
+		_aligned_free(impulse);
+	}
+
 	a->disc_out  = (double*)malloc0(    a->size * sizeof(complex));
 	a->fil19_out = (double*)malloc0(2 * a->size * sizeof(complex));
 	a->fil53_out = (double*)malloc0(2 * a->size * sizeof(complex));
@@ -591,43 +728,43 @@ static void calc_wbfm (WBFM a)
 	a->L         = (double*)malloc0(    a->size * sizeof(double));
 	a->R         = (double*)malloc0(    a->size * sizeof(double));
 
-	// discriminator & dcb
 	a->discSave_I = 0.0;
 	a->discSave_Q = 0.0;
-	a->dcbSave_x  = 0.0;
-	a->dcbSave_y  = 0.0;
+	a->dcb_fc = 15.0;
+	a->dcb_R  = exp(-TWOPI * a->dcb_fc / a->rate);
+	a->dcbSave_x[0] = a->dcbSave_x[1] = 0.0;
+	a->dcbSave_y[0] = a->dcbSave_y[1] = 0.0;
 	a->disc_gain_comp = a->rate / (TWOPI * 75000.0);
 
-	// filter:  0-15 kHz
 	a->flow_fil0_15 = 0.0;
 	a->fhigh_fil0_15 = 15200.0;
-	a->nc_fil0_15 = (4096 > a->size) ? 4096 : a->size;
+	a->nc_fil0_15 = calc_nc(4096, a->rate, a->size);
 	impulse = fir_bandpass(a->nc_fil0_15, a->flow_fil0_15, a->fhigh_fil0_15, a->rate, 0, 1, 1.0 / (2.0 * a->size));
-	a->pfil0_15 = create_fircore(a->size, a->disc_out, a->LpR, a->nc_fil0_15, 0, 8, impulse);
+	a->pfil0_15 = create_fircore(a->size, a->disc_out, a->LpR, a->nc_fil0_15, 0, 4, impulse);
 	_aligned_free(impulse);
 
-	// filter:  19 kHz
 	a->flow_fil19 = 18975.0;
 	a->fhigh_fil19 = 19025.0;
-	a->nc_fil19 = (8192 > a->size) ? 8192 : a->size;
+	a->nc_fil19 = calc_nc(8192, a->rate, a->size);
 	a->magComp_fil19 = 1.495;
 	impulse = fir_bandpass(a->nc_fil19, a->flow_fil19, a->fhigh_fil19, a->rate, 0, 1, a->magComp_fil19 / (2.0 * a->size));
-	a->pfil19 = create_fircore(a->size, a->disc_out, a->fil19_out, a->nc_fil19, 0, 8, impulse);
+	a->pfil19 = create_fircore(a->size, a->disc_out, a->fil19_out, a->nc_fil19, 0, 4, impulse);
 	_aligned_free(impulse);
 
-	// filter:  23-53 kHz
 	a->flow_fil23_53 = 22800.0;
 	a->fhigh_fil23_53 = 53200.0;
-	a->nc_fil23_53 = (4096 > a->size) ? 4096 : a->size;
-	impulse = fir_bandpass(a->nc_fil23_53, a->flow_fil23_53, a->fhigh_fil23_53, a->rate, 0, 1, 1.0 / (2.0 * a->size));
-	a->pfil23_53 = create_fircore(a->size, a->disc_out, a->fil53_out, a->nc_fil23_53, 0, 8, impulse);
+	a->nc_fil23_53 = calc_nc(4096, a->rate, a->size);
+	{
+		double x = PI * 38000.0 / a->rate;
+		a->magComp_fil23_53 = x / sin(x);
+	}
+	impulse = fir_bandpass(a->nc_fil23_53, a->flow_fil23_53, a->fhigh_fil23_53, a->rate, 0, 1, a->magComp_fil23_53 / (2.0 * a->size));
+	a->pfil23_53 = create_fircore(a->size, a->disc_out, a->fil53_out, a->nc_fil23_53, 0, 4, impulse);
 	_aligned_free(impulse);
 
-	// de-emphasis filters
 	a->dmphL = create_dmph(a->dmph, a->rate, a->dmph_type, a->size, a->L, a->L);
 	a->dmphR = create_dmph(a->dmph, a->rate, a->dmph_type, a->size, a->R, a->R);
 
-	// Pilot AGC
 	a->tau_attack = 0.001;
 	a->n_tau = 4.0;
 	a->targ_mult = 0.9999;
@@ -658,13 +795,11 @@ static void calc_wbfm (WBFM a)
 		2.000,										// hang_thresh
 		0.100);										// tau_hang_decay
 
-	// Indicator
 	a->pIndy = create_indy(a->size, a->rate, a->fil19_out);
 
-	// Squelch
-	a->psql = create_wbsquelch(a->disc_out, a->rate, a->size);
+	a->psql = create_wbsquelch(a->disc_out, a->rate, a->size, a->sq_method, a->sq_open,
+		a->run_filin ? (a->fhigh_filin - a->flow_filin) : a->rate);
 
-	// Matching Delays
 	int delsamps15 = a->agc_delay + (a->nc_fil19 - a->nc_fil0_15) / 2;
 	int delsize15 = delsamps15 + a->size;
 	int delsamps53 = a->agc_delay + (a->nc_fil19 - a->nc_fil23_53) / 2;
@@ -692,12 +827,13 @@ static void decalc_wbfm (WBFM a)
 	_aligned_free(a->fil53_out);
 	_aligned_free(a->fil19_out);
 	_aligned_free(a->disc_out);
+	if (a->pfilin) destroy_fircore(a->pfilin);
+	_aligned_free(a->filin_out);
 }
 
 WBFM create_wbfm (int run, int size, double* in, double* out, double rate)
 {
 	WBFM a = (WBFM)malloc0(sizeof(wbfm));
-	// the basics
 	a->run = run;
 	a->size = size;
 	a->in = in;
@@ -707,6 +843,8 @@ WBFM create_wbfm (int run, int size, double* in, double* out, double rate)
 	a->sqgain = 0.0;
 	a->dmph = 1;
 	a->dmph_type = 0;
+	a->sq_method = 1;
+	a->sq_open = 8.0;
 	calc_wbfm(a);
 	return a;
 }
@@ -719,6 +857,8 @@ void destroy_wbfm(WBFM a)
 
 void flush_wbfm(WBFM a)
 {
+	if (a->pfilin) flush_fircore(a->pfilin);
+	memset(a->filin_out, 0, 2 * a->size * sizeof(complex));
 	memset(a->disc_out,  0,     a->size * sizeof(complex));
 	memset(a->fil19_out, 0, 2 * a->size * sizeof(complex));
 	memset(a->fil53_out, 0, 2 * a->size * sizeof(complex));
@@ -732,8 +872,8 @@ void flush_wbfm(WBFM a)
 	flush_sdelay(a->del53);
 	a->discSave_I = 0.0;
 	a->discSave_Q = 0.0;
-	a->dcbSave_x  = 0.0;
-	a->dcbSave_y  = 0.0;
+	a->dcbSave_x[0] = a->dcbSave_x[1] = 0.0;
+	a->dcbSave_y[0] = a->dcbSave_y[1] = 0.0;
 	flush_fircore(a->pfil0_15);
 	flush_fircore(a->pfil19);
 	flush_fircore(a->pfil23_53);
@@ -745,18 +885,20 @@ void xwbfm(WBFM a)
 {
 	if (a->run)
 	{
+		if (a->run_filin) xfircore(a->pfilin);
 		discriminator(a);
-		dc_block(a);
 		xfircore(a->pfil0_15);
 		xfircore(a->pfil19);
 		xfircore(a->pfil23_53);
-		xindy(a->pIndy, &a->stereo, &a->mag19);					// EXECUTE BEFORE AGC ADJUSTS AMPLITUDE!
-		xwbsquelch(a->psql, a->mag19, &a->sqgain);
+		xindy(a->pIndy, &a->stereo, &a->mag19);
+		xwbsquelch(a->psql, a->mag19, a->run_filin ? a->filin_out : a->in, &a->sqgain);
 		xwcpagc(a->pAGC_Pilot);
 		xsdelay(a->del15);
 		xsdelay(a->del53);
 		dsb_demod(a->size, a->fil19_out, a->fil53_out, a->LmR);
 		mx(a->size, a->stereo, a->LpR, a->LmR, a->L, a->R, a->sqgain);
+		dc_block(a->size, a->dcb_R, a->L, &a->dcbSave_x[0], &a->dcbSave_y[0]);
+		dc_block(a->size, a->dcb_R, a->R, &a->dcbSave_x[1], &a->dcbSave_y[1]);
 		xdmph(a->dmphL);
 		xdmph(a->dmphR);
 		combine(a->size, a->L, a->R, a->out);
@@ -769,6 +911,7 @@ void setBuffers_wbfm(WBFM a, double* in, double* out)
 {
 	a->in = in;
 	a->out = out;
+	if (a->pfilin) setBuffers_fircore(a->pfilin, a->in, a->filin_out);
 }
 
 void setSamplerate_wbfm(WBFM a, int rate)
@@ -785,30 +928,71 @@ void setSize_wbfm(WBFM a, int size)
 	calc_wbfm(a);
 }
 
+void setRun_wbfm (WBFM a, int run)
+{
+	a->run = run;
+}
 
-/********************************************************************************************************
-*																										*
-*											RXA Properties												*
-*																										*
-********************************************************************************************************/
 
 
 PORT
 void SetRXAWBFMdmph(int channel, int dmph_run, int dmph_continent)
 {
+	if (!unit_open (channel, 0)) return;
 	WBFM a = rxa[channel].wbfm.p;
 	if ((a->dmph != dmph_run) || (a->dmph_type != dmph_continent))
 	{
 		EnterCriticalSection(&ch[channel].csDSP);
 		a->dmph = dmph_run;
 		a->dmph_type = dmph_continent;
+		setValues_dmph(a->dmphL, a->dmph, a->dmph_type);
+		setValues_dmph(a->dmphR, a->dmph, a->dmph_type);
 		LeaveCriticalSection(&ch[channel].csDSP);
 	}
 }
 
 PORT
+void SetRXAWBFMSQMethod(int channel, int method)
+{
+	if (!unit_open (channel, 0)) return;
+	if (method != 0 && method != 1) return;
+	WBFM a = rxa[channel].wbfm.p;
+	EnterCriticalSection(&ch[channel].csDSP);
+	a->sq_method = method;
+	a->psql->method = method;
+	LeaveCriticalSection(&ch[channel].csDSP);
+}
+
+PORT
+void SetRXAWBFMSQThreshold(int channel, double threshold)
+{
+	if (!unit_open (channel, 0)) return;
+	if (!isfinite (threshold)) return;
+	if (threshold < -10.0) threshold = -10.0;
+	if (threshold > +50.0) threshold = +50.0;
+	WBFM a = rxa[channel].wbfm.p;
+	EnterCriticalSection(&ch[channel].csDSP);
+	a->sq_open = threshold;
+	a->psql->cnr_open = threshold;
+	LeaveCriticalSection(&ch[channel].csDSP);
+}
+
+PORT
+double GetRXAWBFMSignalQuality(int channel)
+{
+	if (!unit_open (channel, 0)) return -10.0;
+	WBFM a = rxa[channel].wbfm.p;
+	double q;
+	EnterCriticalSection(&ch[channel].csDSP);
+	q = a->psql->cnr_db;
+	LeaveCriticalSection(&ch[channel].csDSP);
+	return q;
+}
+
+PORT
 int GetRXAWBFMStereoIndicator(int channel)
 {
+	if (!unit_open (channel, 0)) return 0;
 	WBFM a = rxa[channel].wbfm.p;
 	int stereo = 0;
 	EnterCriticalSection(&ch[channel].csDSP);

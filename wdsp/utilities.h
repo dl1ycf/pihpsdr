@@ -2,7 +2,7 @@
 
 This file is part of a program that implements a Software-Defined Radio.
 
-Copyright (C) 2013, 2019, 2024 Warren Pratt, NR0V
+Copyright (C) 2013, 2019, 2024, 2026 Warren Pratt, NR0V
 
 This program is free software; you can redistribute it and/or
 modify it under the terms of the GNU General Public License
@@ -18,17 +18,12 @@ You should have received a copy of the GNU General Public License
 along with this program; if not, write to the Free Software
 Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 
-The author can be reached by email at
+The author can be reached by email at  
 
-warren@wpratt.com
+warren@pratt.one
 
 */
 
-// [PORT is defined in wdsp_platform.h, which comm.h includes ahead of the module
-// headers.  Some WDSP headers are also included on their own, ahead of comm.h
-// (ChannelMaster includes resample.h this way), so a header that uses PORT
-// includes wdsp_platform.h itself.  It also supplies the types, CRITICAL_SECTION
-// and HANDLE, that some of these headers use.]
 #include "wdsp_platform.h"
 
 PORT void *malloc0 (int size);
@@ -51,10 +46,6 @@ extern void print_window_gain (const char* filename, int wintype, double inv_coh
 
 extern void print_deviation (const char* filename, double dpmax, double rate);
 
-// [Exported (PORT) functions of this module that nothing else in WDSP, nor
-// ChannelMaster, calls are declared only in wdsp.h, the public header.  Those
-// declared here are called by other modules or by ChannelMaster.]
-
 extern void WriteAudioWDSP(double seconds, int rate, int size, double* indata, int mode, double gain);
 
 extern void WriteScaledAudio (
@@ -67,20 +58,7 @@ extern void WriteScaledAudio (
 #ifndef _bfcu_h
 #define _bfcu_h
 
-typedef struct _bfcu
-{
-	int id;
-	int min_size;
-	int max_size;
-	double rate;
-	double corner;
-	int points;
-	double* dataset[16];
-	int i_lower_corner;
-	int i_upper_corner;
-}bfcu, * BFCU;
-
-extern void test_bfcu();
+typedef struct _bfcu* BFCU;
 
 extern void dprintf(const char* format, ...);
 

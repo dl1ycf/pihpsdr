@@ -50,15 +50,15 @@ int main(int argc, char **argv)
 		if (strncmp(line,"PORT", 4) != 0) continue;
 		// found an interface
 		if (first_in_file) {
-		  printf("\n//\n// Interfaces from %s\n//\n\n", argv[i]);
+		  printf("\n/* ---- %s ---------------------------------------------------------- */\n\n", argv[i]);
 		  first_in_file=0;
 		}
 		if (strlen(line) >4) {
           int pos = 4;
           if (line[4] == ' ') pos++;
-		  printf("extern %s ", line+pos);
+		  printf("WDSP_API %s ", line+pos);
 		} else {
-		  printf("extern ");
+		  printf("WDSP_API ");
 		}
 		first_in_decl=1;
 

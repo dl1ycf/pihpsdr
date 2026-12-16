@@ -43,10 +43,6 @@ extern NNR create_nnr
 
 extern void destroy_nnr (NNR a);
 
-extern int setModel_nnr (NNR a, int slot);
-
-extern int getModel_nnr (NNR a);
-
 extern void flush_nnr (NNR a);
 
 extern void xnnr (NNR a, int pos);
@@ -59,18 +55,11 @@ extern void setSize_nnr (NNR a, int size);
 
 extern int getDelay_nnr (NNR a);
 
-extern int getRun_nnr (NNR a);
-
 extern int getPosition_nnr(NNR a);
 
-extern int getNNRTrainingBand (NNR a, double* band_low, double* band_high);
+extern void xnnrq (NNR a, BANDPASS bp1, int pos);
 
 extern void setNNRbypassRun(int channel);
 
-
-// RXA Properties
-
-// [Exported (PORT) functions of this module that nothing else in WDSP, nor
-// ChannelMaster, calls are declared only in wdsp.h, the public header.]
 
 #endif
