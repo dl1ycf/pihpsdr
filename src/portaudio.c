@@ -377,7 +377,7 @@ static int pa_in_cb(const void *inputBuffer, void *outputBuffer, unsigned long f
   // If we come here, the existence of the buffers is guaranteed for
   // the next 50 ms, more then enough to do the copy
   //
-  if (!radio_is_transmitting() && ad->audio_flag) {
+  if (!mox && ad->audio_flag) {
     //
     // Normally there is a slight mis-match between the 48kHz sample
     // rate of the audio input device and the 48kHz rate of the
@@ -609,7 +609,7 @@ void audio_write (RECEIVER *rx, double left, double right) {
   // If transmitting without duplex, quickly return
   //
   if (rx == NULL || rx->audio_handle == NULL) { return; }
-  if (rx == active_receiver && radio_is_transmitting() && !duplex) { return; }
+  if (rx == active_receiver && mox && !duplex) { return; }
   //
   // The existence of the buffers is now guaranteed for 50 msec
   //

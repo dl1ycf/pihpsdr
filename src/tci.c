@@ -608,7 +608,7 @@ static void tci_send_dds (CLIENT *client, int v) {
 }
 
 static void tci_send_mox (CLIENT *client) {
-  if (radio_is_transmitting()) {
+  if (mox) {
     tci_send_text (client, "trx:0,true;");
     client->last_mox = 1;
   } else {
@@ -747,7 +747,7 @@ static void tci_send_tx_sensors (CLIENT *client) {
   if (client == NULL || transmitter == NULL) {
     return;
   }
-  if (!radio_is_transmitting() || transmitter->fwd <= 0.01) {
+  if (!mox || transmitter->fwd <= 0.01) {
     return;
   }
   mic = transmitter->micpeak;

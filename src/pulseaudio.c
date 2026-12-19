@@ -664,7 +664,7 @@ void audio_write(RECEIVER *rx, double left, double right) {
   //
   // If transmitting without duplex, quickly return
   //
-  if (rx == active_receiver && radio_is_transmitting() && !duplex) { return; }
+  if (rx == active_receiver && mox && !duplex) { return; }
   if (ad->cwaudio == 1 || ad->cwaudio == 4) { return; }
   g_mutex_lock((GMutex *)(&ad->audio_mutex));
   if (ad->cwaudio == 3) {

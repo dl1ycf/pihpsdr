@@ -4046,7 +4046,7 @@ void diversity_auto_sample(double i0, double q0, double i1, double q1) {
 // Both protocols stop feeding rx_add_div_iq_samples() for the whole over:
 // new_protocol only sets RXACTION_DIV when !xmit - duplex included, see
 // update_action_table() - and old_protocol guards the diversity mixer on
-// !radio_is_transmitting(). So the analysis stream acquires a hole that
+// !xmit. So the analysis stream acquires a hole that
 // nothing else reports. q_pending_drop counts only blocks lost to a full
 // queue, and no context has changed, so without this the correlator would
 // track straight through it: the first block after the over would splice

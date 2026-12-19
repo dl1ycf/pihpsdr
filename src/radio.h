@@ -412,10 +412,6 @@ extern gboolean my_scroll_cb(GtkWidget *w, GdkEventScroll *ev, gpointer data);
 extern int my_range_get_value_as_int(GtkRange *w);
 
 //
-// MOX state
-//
-static inline int radio_is_transmitting() { return mox; }
-//
 // Macro to flag an unimplemented client/server feature,
 // or a client trying to do things only a server should do.
 //

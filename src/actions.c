@@ -699,7 +699,7 @@ int process_action(gpointer data) {
           // TX: start transmitting
           // RX: start recording (CAPTURE) or replaying (REPLAY)
           //
-          if (radio_is_transmitting()) {
+          if (mox) {
             radio_start_xmit_captured_data();  // adjust Mic gain etc.
             capture_replay_pointer = 0;
             capture_state = CAP_XMIT;
@@ -850,7 +850,7 @@ int process_action(gpointer data) {
     }
     break;
   case DUPLEX:
-    if (transmitter != NULL && !radio_is_transmitting() && a->mode == PRESSED) {
+    if (transmitter != NULL && !mox && a->mode == PRESSED) {
       radio_set_duplex(NOT(duplex));
     }
     break;

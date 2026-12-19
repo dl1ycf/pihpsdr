@@ -716,7 +716,7 @@ void radio_reconfigure(void) {
       rx->width = my_width / receivers;
       rx_update_width(rx);
       rx_reconfigure(rx, rx_height);
-      if (!radio_is_transmitting() || duplex) {
+      if (!mox || duplex) {
         gtk_fixed_move(GTK_FIXED(fixed), rx->panel, x, y);
       }
       g_mutex_unlock(&rx->display_mutex);
@@ -732,7 +732,7 @@ void radio_reconfigure(void) {
       rx->width = my_width;
       rx_update_width(rx);
       rx_reconfigure(rx, rx_height / receivers);
-      if (!radio_is_transmitting() || duplex) {
+      if (!mox || duplex) {
         gtk_fixed_move(GTK_FIXED(fixed), rx->panel, 0, y);
       }
       g_mutex_unlock(&rx->display_mutex);
@@ -756,7 +756,7 @@ void radio_reconfigure(void) {
   }
   if (transmitter != NULL && !duplex) {
     tx_reconfigure(transmitter, my_width, my_width, rx_height);
-    if (radio_is_transmitting()) {
+    if (mox) {
       gtk_fixed_move(GTK_FIXED(fixed), transmitter->panel, 0, VFO_HEIGHT);
     }
   }
@@ -777,7 +777,7 @@ static gboolean hideall_cb  (GtkWidget *widget, GdkEventButton *event, gpointer 
   //
   // radio_reconfigure must not be called during TX
   //
-  if (radio_is_transmitting()) {
+  if (mox) {
     if (!duplex) { return TRUE; }
   }
   if (hide_status == 0) {
@@ -2040,23 +2040,10 @@ void radio_set_ptt_delay(int delay) {
   profiles_copy_rxtxprofile(txmode);
 }
 
-int radio_client_set_vox(gpointer data) {
-  int state = GPOINTER_TO_INT(data);
-  if (transmitter != NULL) {
-    if (state != radio_is_transmitting()) {
-      rxtx(state);
-    }
-    mox = 0;
-    transmitter->tune = 0;
-    g_idle_add(ext_vfo_update, NULL);
-  }
-  return G_SOURCE_REMOVE;
-}
-
 int radio_client_set_mox(gpointer data) {
   int state = GPOINTER_TO_INT(data);
   if (transmitter != NULL) {
-    if (state != radio_is_transmitting()) {
+    if (state != mox) {
       rxtx(state);
     }
     vox_cancel();  // remove time-out
@@ -2092,6 +2079,7 @@ int radio_client_set_tune(gpointer data) {
       }
       rxtx(state);
       transmitter->tune = state;
+      mox = state;
     }
     g_idle_add(ext_vfo_update, NULL);
   }
@@ -2161,7 +2149,7 @@ void radio_set_mox(int state) {
   // then switch from VOX to MOX mode but no RX/TX
   // transition is necessary.
   //
-  if (state != radio_is_transmitting()) {
+  if (state != mox) {
     rxtx(state);
   }
   mox  = state;
@@ -2510,10 +2498,6 @@ void radio_set_tune(int state) {
   schedule_receive_specific();
   g_idle_add(ext_vfo_update, NULL);
 }
-
-//int radio_is_transmitting(void) {
-//  return mox;; // | vox;
-//}
 
 double radio_get_drive(void) {
   if (transmitter != NULL) {
@@ -2948,7 +2932,7 @@ void radio_set_drive(double value) {
     // The TX gain is set on next RX/TX transition in
     // soapy_protocol_rxtx()
     //
-    if (radio_is_transmitting()) {
+    if (mox) {
       soapy_protocol_set_tx_gain(transmitter->drive);
     }
 #endif
@@ -3658,7 +3642,7 @@ gboolean my_scroll_cb(GtkWidget *w, GdkEventScroll *ev, gpointer data) {
   double step = gtk_adjustment_get_step_increment(adj);
   double value = gtk_adjustment_get_value(adj);
 
-  if (ev->direction == GDK_SCROLL_UP || ev->direction == GDK_SCROLL_DOWN) {
+  if (ev->direction == GDK_SCROLL_UP || ev->direction == GDK_SCROLL_RIGHT) {
     gtk_adjustment_set_value(adj, value + step);
     return TRUE; // signal handling finished.
   } else if (ev->direction == GDK_SCROLL_DOWN || ev->direction == GDK_SCROLL_LEFT) {
