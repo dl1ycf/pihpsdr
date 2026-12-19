@@ -1083,7 +1083,7 @@ int process_action(gpointer data) {
     break;
   case MOX:
     if (a->mode == PRESSED) {
-      // TODO: this involves a race condition if another "toggle mox" command
+      // TODO: this involves a race condition if another "toggle xmit" command
       //       arrives while the ptt_delay is waiting
       if (isTransmitting) {
         g_timeout_add(ptt_delay, ext_radio_set_xmit, GINT_TO_POINTER(0));
@@ -1779,7 +1779,7 @@ int process_action(gpointer data) {
       MIDI_cw_is_active = 1;         // disable "CW handled in radio"
       cw_key_hit = 1;                // this tells rigctl to abort CAT CW
       if (radio_is_remote) {
-        send_mox(cl_sock_tcp, 1);
+        send_xmit(cl_sock_tcp, 1);
       } else {
         schedule_transmit_specific();
         radio_set_xmit(1);
@@ -1788,7 +1788,7 @@ int process_action(gpointer data) {
       MIDI_cw_is_active = 0;         // enable "CW handled in radio", if it was selected
       if (radio_is_remote) {
         usleep(100000);              // since we delayed the start of the first CW, increase hang time
-        send_mox(cl_sock_tcp, 0);
+        send_xmit(cl_sock_tcp, 0);
       } else {
         schedule_transmit_specific();
         if (!hpsdr_ptt) { radio_set_xmit(0); }

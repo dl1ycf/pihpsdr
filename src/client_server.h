@@ -1100,7 +1100,7 @@ extern void send_psonoff(int s, int state);
 extern void send_psparams(int s, const TRANSMITTER *tx);
 extern void send_psreset(int s);
 extern void send_psresume(int s);
-extern void send_mox(int s, int state);
+extern void send_xmit(int s, int state);
 extern void send_radio_data(int sock);
 extern void send_radiomenu(int s);
 extern void send_recall(int s, int index);

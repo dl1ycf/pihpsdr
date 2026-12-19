@@ -131,7 +131,7 @@ static void toolbar_rows_cb(GtkWidget *widget, gpointer data) {
 
 static void moxbutton_cb(GtkWidget *widget, gpointer data) {
   int val = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(widget));
-  mox_button(val);
+  xmit_button(val);
 }
 
 void screen_menu(GtkWidget *parent) {
@@ -231,7 +231,7 @@ void screen_menu(GtkWidget *parent) {
   col = 0;
   button = gtk_check_button_new_with_label("Big Mox Button");
   gtk_widget_set_name(button, "boldlabel");
-  gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(button), open_mox_button);
+  gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(button), open_xmit_button);
   gtk_grid_attach(GTK_GRID(grid), button, col, row, 1, 1);
   g_signal_connect(button, "toggled", G_CALLBACK(moxbutton_cb), NULL);
   col++;

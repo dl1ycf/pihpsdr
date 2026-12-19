@@ -18,5 +18,5 @@
 
 #include <gtk/gtk.h>
 
-extern int  open_mox_button;
-extern void mox_button(int state);
+extern int  open_xmit_button;
+extern void xmit_button(int state);

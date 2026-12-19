@@ -1110,7 +1110,7 @@ void send_toggle_tune(int s) {
   send_tcp(s, (char *)&header, sizeof(header));
 }
 
-void send_mox(int s, int state) {
+void send_xmit(int s, int state) {
   HEADER header;
   SYNC(header.sync);
   header.data_type = to_16(CMD_MOX);

@@ -30,7 +30,7 @@
 #include "message.h"
 #include "radio.h"
 
-int open_mox_button = 0;
+int open_xmit_button = 0;
 
 //
 // Test menu to give all sorts of commands
@@ -46,13 +46,13 @@ static gboolean delete_cb(void) {
   if (dialog != NULL) {
     gtk_widget_destroy(dialog);
     dialog = NULL;
-    open_mox_button = 0;
+    open_xmit_button = 0;
   }
   return TRUE;
 }
 
 // cppcheck-suppress constParameterCallback
-static gboolean mox_press_cb(GtkWidget *widget, GdkEventButton *event, gpointer data) {
+static gboolean xmit_press_cb(GtkWidget *widget, GdkEventButton *event, gpointer data) {
   if (event->type != GDK_BUTTON_PRESS) { return TRUE; }
   if (isTransmitting) {
     g_timeout_add(ptt_delay, ext_radio_set_xmit, GINT_TO_POINTER(0));
@@ -62,7 +62,7 @@ static gboolean mox_press_cb(GtkWidget *widget, GdkEventButton *event, gpointer 
   return FALSE;
 }
 
-void mox_button(int state) {
+void xmit_button(int state) {
   GtkWidget *btn;
   if (state == 0) {
     if (dialog != NULL) {
@@ -74,7 +74,7 @@ void mox_button(int state) {
     return;
   }
   dialog = gtk_dialog_new();
-  open_mox_button = 1;
+  open_xmit_button = 1;
   gtk_window_set_transient_for(GTK_WINDOW(dialog), GTK_WINDOW(top_window));
   GtkWidget *headerbar = gtk_header_bar_new();
   gtk_window_set_titlebar(GTK_WINDOW(dialog), headerbar);
@@ -85,7 +85,7 @@ void mox_button(int state) {
   btn = gtk_button_new_with_label("MOX");
   gtk_widget_set_size_request(btn, 125, 125);
   gtk_grid_attach(GTK_GRID(grid), btn, 0, 0, 1, 1);
-  g_signal_connect(btn, "button-press-event", G_CALLBACK(mox_press_cb), NULL);
+  g_signal_connect(btn, "button-press-event", G_CALLBACK(xmit_press_cb), NULL);
   gtk_container_add(GTK_CONTAINER(content), grid);
   gtk_widget_show_all(dialog);
   gtk_window_resize(GTK_WINDOW(dialog), 1, 1);

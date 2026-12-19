@@ -92,7 +92,7 @@
  *
  * Here is a list of function calls with such "delayed" state changes:
  *
- * radio_set_xmit()         --> tci_radio_clear_mox(), tci_cmd_trx()
+ * radio_set_xmit()         --> tci_radio_clear_xmit(), tci_cmd_trx()
  * radio_set_tune()         --> tci_cmd_tune()
  * vfo_id_set_frequency()   --> tci_set_dds(), tci_set_vfo()
  * vfo_id_mode_changed()    --> tci_cmd_modulation()
@@ -182,14 +182,14 @@ typedef struct _client {
   int running;                  // set this to zero to close client connection
   int tx_owner;                 // indicates whether this client is entitled to do TX
   guint tci_timer;              // GTK id  of the periodic task
-  guint tci_clearmox_timer;     // Timer for "delayed" TX->RX transition
+  guint tci_clearxmit_timer;    // Timer for "delayed" TX->RX transition
   long long last_fa;            // last VFO-A  freq reported
   long long last_fb;            // last VFO-B  freq reported
   long long last_fx;            // last TX     freq reported
   int last_ma;                  // last VFO-A  mode reported
   int last_mb;                  // last VFO-B  mode reported
   int last_split;               // last split state reported
-  int last_mox;                 // last mox   state reported
+  int last_xmit;                // last xmit  state reported
   int count;                    // ping counter
   int rxsensor;                 // enable transmit of S meter data
   int txsensor;                 // enable transmit of drive data
@@ -607,13 +607,13 @@ static void tci_send_dds (CLIENT *client, int v) {
   tci_send_text (client, msg);
 }
 
-static void tci_send_mox (CLIENT *client) {
+static void tci_send_xmit (CLIENT *client) {
   if (isTransmitting) {
     tci_send_text (client, "trx:0,true;");
-    client->last_mox = 1;
+    client->last_xmit = 1;
   } else {
     tci_send_text (client, "trx:0,false;");
-    client->last_mox = 0;
+    client->last_xmit = 0;
   }
 }
 
@@ -1267,11 +1267,11 @@ static void tci_cmd_trx_count (CLIENT *client, const TCI_CMD *cmd) {
   tci_send_trx_count (client);
 }
 
-static int tci_radio_clear_mox(gpointer data) {
+static int tci_radio_clear_xmit(gpointer data) {
   CLIENT *client = (CLIENT *) data;
   client->tx_audio_enabled = 0;
   client->last_trx = 0;
-  client->tci_clearmox_timer = 0;
+  client->tci_clearxmit_timer = 0;
   radio_set_xmit(0);  // effect DELAYED in pihpsdr client
   if (radio_is_remote) {
     // wait up to 500 msec for the state change to become effective
@@ -1281,7 +1281,7 @@ static int tci_radio_clear_mox(gpointer data) {
       usleep(10000);
    }
   }
-  tci_send_mox(client);
+  tci_send_xmit(client);
   tci_update_audio_global();
   //
   // This is not thread-safe.
@@ -1324,9 +1324,9 @@ static void tci_cmd_trx (CLIENT *client, const TCI_CMD *cmd) {
           //
           // Clear a possibly pending TX->RX transition
           //
-          if (client->tci_clearmox_timer != 0) {
-            g_source_remove(client->tci_clearmox_timer);
-            client->tci_clearmox_timer = 0;
+          if (client->tci_clearxmit_timer != 0) {
+            g_source_remove(client->tci_clearxmit_timer);
+            client->tci_clearxmit_timer = 0;
           }
           tci_audio_tx_reset();
           client->tx_audio_enabled = 1;
@@ -1353,22 +1353,22 @@ static void tci_cmd_trx (CLIENT *client, const TCI_CMD *cmd) {
             usleep(10000);
          }
         }
-        tci_send_mox (client);
+        tci_send_xmit (client);
         tci_update_audio_global();
       } else {
         int delay = client->tx_audio_enabled ? 50 : 0;
         // Use a fixed "PTT delay" for TCI audio,
         // 50 msec if TCI audio was active, no delay if no TCI audio
-        client->tci_clearmox_timer = g_timeout_add(delay, tci_radio_clear_mox, client);
+        client->tci_clearxmit_timer = g_timeout_add(delay, tci_radio_clear_xmit, client);
       }
     } else {
       // This is the response to a trx:0 command
       // for clients that do not "own" the TX
-      tci_send_mox (client);
+      tci_send_xmit (client);
     }
   } else {
     // This is the response to a query (trx:0) command
-    tci_send_mox (client);
+    tci_send_xmit (client);
   }
 }
 
@@ -2176,18 +2176,18 @@ static void tci_cmd_stop (CLIENT *client, const TCI_CMD *cmd) {
   if (client->tx_owner) {
     client->tx_owner = 0;
     tci_transmitter_owned = 0;
-    if (client->tci_clearmox_timer != 0) {
-      g_source_remove(client->tci_clearmox_timer);
-      client->tci_clearmox_timer = 0;
+    if (client->tci_clearxmit_timer != 0) {
+      g_source_remove(client->tci_clearxmit_timer);
+      client->tci_clearxmit_timer = 0;
     }
     if (client->last_trx) {
       //
       // If the last trx command from this client was "go TX", then
       // put piHPSDR into RX mode
       //
-      if (client->tci_clearmox_timer != 0) {
-        g_source_remove(client->tci_clearmox_timer);
-        client->tci_clearmox_timer = 0;
+      if (client->tci_clearxmit_timer != 0) {
+        g_source_remove(client->tci_clearxmit_timer);
+        client->tci_clearxmit_timer = 0;
       }
       radio_set_xmit(0);
       client->last_trx = 0;
@@ -2324,8 +2324,8 @@ static gboolean tci_reporter (gpointer data) {
     if (sp != client->last_split) {
       tci_send_split (client);
     }
-    if (isTransmitting != client->last_mox) {
-      tci_send_mox (client);
+    if (isTransmitting != client->last_xmit) {
+      tci_send_xmit (client);
     }
   }
   if (client->count % 5 == 0) {
@@ -2390,7 +2390,7 @@ static int tci_init_client (int fd) {
       client->last_ma           = -1;
       client->last_mb           = -1;
       client->last_split        = -1;
-      client->last_mox          = -1;
+      client->last_xmit         = -1;
       client->count             =  0;
       client->rxsensor          =  0;
       client->txsensor          =  0;
@@ -2522,7 +2522,7 @@ static void tci_send_initial_state (CLIENT *client) {
   tci_send_tune_drive (client);
   tci_send_tx_enable (client);
   tci_send_split (client);
-  tci_send_mox (client);
+  tci_send_xmit (client);
   tci_send_tune (client);
   tci_send_mute (client);
   tci_send_rx_mute (client, VFO_A);
@@ -2761,9 +2761,9 @@ static int tci_lws_callback (struct lws *wsi, enum lws_callback_reasons reason,
       // If the last trx command from this client was "go TX", then
       // put piHPSDR into RX mode
       //
-      if (client->tci_clearmox_timer != 0) {
-        g_source_remove(client->tci_clearmox_timer);
-        client->tci_clearmox_timer = 0;
+      if (client->tci_clearxmit_timer != 0) {
+        g_source_remove(client->tci_clearxmit_timer);
+        client->tci_clearxmit_timer = 0;
       }
       if (client->last_trx) {
         g_idle_add(ext_radio_set_xmit, GINT_TO_POINTER(0));

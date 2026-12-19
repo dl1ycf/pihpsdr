@@ -1689,7 +1689,7 @@ void radio_start_radio(void) {
   if (open_test_menu) {
     test_menu(top_window);
   }
-  mox_button(open_mox_button);
+  xmit_button(open_xmit_button);
   if (transmitter != NULL && (protocol == ORIGINAL_PROTOCOL || protocol == NEW_PROTOCOL)) {
     radio_calc_drive_level(0);
     //
@@ -2133,14 +2133,14 @@ void radio_set_pan(int id, int value) {
 
 void radio_set_xmit(int state) {
   if (radio_is_remote) {
-    send_mox(cl_sock_tcp, state);
+    send_xmit(cl_sock_tcp, state);
     return;
   }
   //
   // MOX change can be unsolicited.
   //
   if (remoteclient.running) {
-    send_mox(remoteclient.sock_tcp, state);
+    send_xmit(remoteclient.sock_tcp, state);
   }
   if (transmitter == NULL) { return; }
   if (state && !TransmitAllowed()) {
@@ -3147,7 +3147,7 @@ static void radio_restore_state(void) {
   GetPropF0("linein_gain",                                   linein_gain);
   GetPropI0("mute_spkr_amp",                                 mute_spkr_amp);
   GetPropI0("mute_spkr_xmit",                                mute_spkr_xmit);
-  GetPropI0("open_mox_button",                               open_mox_button);
+  GetPropI0("open_mox_button",                               open_xmit_button);
   if (!radio_is_remote) {
     //
     // These variables are sent from the server to the client upon connection,
@@ -3375,7 +3375,7 @@ void radio_save_state(void) {
   SetPropF0("linein_gain",                                   linein_gain);
   SetPropI0("mute_spkr_amp",                                 mute_spkr_amp);
   SetPropI0("mute_spkr_xmit",                                mute_spkr_xmit);
-  SetPropI0("open_mox_button",                               open_mox_button);
+  SetPropI0("open_mox_button",                               open_xmit_button);
   if (!radio_is_remote) {
     SetPropI0("enable_auto_tune",                            enable_auto_tune);
     SetPropI0("enable_tx_inhibit",                           enable_tx_inhibit);
@@ -3550,7 +3550,7 @@ int radio_client_start(gpointer data) {
   if (open_test_menu) {
     test_menu(top_window);
   }
-  mox_button(open_mox_button);
+  xmit_button(open_xmit_button);
   start_vfo_timer();
   remote_started = TRUE;
   //
