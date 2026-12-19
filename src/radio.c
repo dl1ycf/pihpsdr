@@ -281,24 +281,37 @@ int n_adc = 1;
 int diversity_enabled = 0;
 int div_auto_mode = DIV_MANUAL;
 
-// Parameters for "manual" diversity
-double man_div_cos = 1.0;       // I factor for diversity
-double man_div_sin = 0.0;       // Q factor for diversity
-double man_div_gain = 0.0;      // gain for diversity (in dB)
-double man_div_phase = 0.0;    // phase for diversity (in degrees, 0 ... 360)
+///////////////////////////////////////////////////////////////////////
+//
+// Parameters for diversity, for making one channel out of two.
+// The target is calculated from intermediate rotation parameters
+//
+// IR0 = div_norm
+// QR0 = 0 
+// IR1 = div_norm * 10^(div_gain/20) * Cos(div_phase)
+// QR1 = div_norm * 10^(div_gain/20) * Sin(div_phase)
+//
+// as
+//
+// I(out) = IR0 * I0(in) - QR0 * Q0(in) + IR1 * I1(in) - QR1 * Q1(in)
+// Q(out) = QR0 * I0(in) + IR0 * Q0(in) + QR1 * I1(in) + IR1 * Q1(in)
+// 
+// The default values specified below result in
+//
+// IR0 = IR1 = 1.0
+// QR0 = QR1 = 0.0
+//
+// and thus the product channel is simply the sum of the inputs:
+//
+// I(out) = I0(in) + I1(in)
+// Q(out) = Q0(in) + Q1(in)
+// 
+///////////////////////////////////////////////////////////////////////
 
-//parameters for "auto" diversity
-double auto_div_gain = 0.0;
-double auto_div_phase = 0.0;
-double auto_div_cos = 1.0;
-double auto_div_sin = 0.0;
-//
-// Scales the combined output so it stays at the level of arm 0 alone. 1.0
-// unless the auto-diversity engine sets it - see div_norm_refresh() in
-// diversity_auto.c.
-//
-double div_norm = 1.0;
-//
+double div_gain  = 0.0;     // gain for diversity (in dB)
+double div_phase = 0.0;     // phase for diversity (in degrees, 0 ... 360)
+double div_norm  = 1.0;     // normalization (amplitude)
+
 
 // Audio capture and replay
 // (Equalisers are switched off during capture and replay)
@@ -716,7 +729,7 @@ void radio_reconfigure(void) {
       rx->width = my_width / receivers;
       rx_update_width(rx);
       rx_reconfigure(rx, rx_height);
-      if (!radio_is_transmitting() || duplex) {
+      if (!mox || duplex) {
         gtk_fixed_move(GTK_FIXED(fixed), rx->panel, x, y);
       }
       g_mutex_unlock(&rx->display_mutex);
@@ -732,7 +745,7 @@ void radio_reconfigure(void) {
       rx->width = my_width;
       rx_update_width(rx);
       rx_reconfigure(rx, rx_height / receivers);
-      if (!radio_is_transmitting() || duplex) {
+      if (!mox || duplex) {
         gtk_fixed_move(GTK_FIXED(fixed), rx->panel, 0, y);
       }
       g_mutex_unlock(&rx->display_mutex);
@@ -756,7 +769,7 @@ void radio_reconfigure(void) {
   }
   if (transmitter != NULL && !duplex) {
     tx_reconfigure(transmitter, my_width, my_width, rx_height);
-    if (radio_is_transmitting()) {
+    if (mox) {
       gtk_fixed_move(GTK_FIXED(fixed), transmitter->panel, 0, VFO_HEIGHT);
     }
   }
@@ -777,7 +790,7 @@ static gboolean hideall_cb  (GtkWidget *widget, GdkEventButton *event, gpointer 
   //
   // radio_reconfigure must not be called during TX
   //
-  if (radio_is_transmitting()) {
+  if (mox) {
     if (!duplex) { return TRUE; }
   }
   if (hide_status == 0) {
@@ -2040,23 +2053,10 @@ void radio_set_ptt_delay(int delay) {
   profiles_copy_rxtxprofile(txmode);
 }
 
-int radio_client_set_vox(gpointer data) {
-  int state = GPOINTER_TO_INT(data);
-  if (transmitter != NULL) {
-    if (state != radio_is_transmitting()) {
-      rxtx(state);
-    }
-    mox = 0;
-    transmitter->tune = 0;
-    g_idle_add(ext_vfo_update, NULL);
-  }
-  return G_SOURCE_REMOVE;
-}
-
 int radio_client_set_mox(gpointer data) {
   int state = GPOINTER_TO_INT(data);
   if (transmitter != NULL) {
-    if (state != radio_is_transmitting()) {
+    if (mox !=state) {
       rxtx(state);
     }
     vox_cancel();  // remove time-out
@@ -2092,6 +2092,7 @@ int radio_client_set_tune(gpointer data) {
       }
       rxtx(state);
       transmitter->tune = state;
+      mox = state;
     }
     g_idle_add(ext_vfo_update, NULL);
   }
@@ -2161,7 +2162,7 @@ void radio_set_mox(int state) {
   // then switch from VOX to MOX mode but no RX/TX
   // transition is necessary.
   //
-  if (state != radio_is_transmitting()) {
+  if (mox != state) {
     rxtx(state);
   }
   mox  = state;
@@ -2277,45 +2278,32 @@ void radio_set_sidetone_freq(int val) {
   g_idle_add(ext_vfo_update, NULL);
 }
 
-void radio_calc_div_params(void) {
-  //
-  // Calculate the Cosine and Sine values
-  // corresponding to the current values
-  // of the DIVERSITY gain and phase
-  //
-  double amplitude, arg;
-  amplitude = pow(10.0, 0.05 * man_div_gain);
-  arg = man_div_phase * 0.017453292519943295769236907684886; // Pi/180
-  man_div_cos = amplitude * cos(arg);
-  man_div_sin = amplitude * sin(arg);
-}
-
 void radio_set_diversity_gain(double val) {
   if (val < -27.0) { val = -27.0; }
   if (val >  27.0) { val =  27.0; }
-  man_div_gain = val;
+  div_gain = val;
   if (!suppress_popup_sliders) {
     g_idle_add(sliders_diversity_gain, NULL);
   }
   if (radio_is_remote) {
-    send_diversity(cl_sock_tcp, diversity_enabled, man_div_gain, man_div_phase);
+    send_diversity(cl_sock_tcp, diversity_enabled, div_gain, div_phase);
     return;
   }
-  radio_calc_div_params();
+  rx_set_div_ngp(1.0, div_gain, div_phase);
 }
 
 void radio_set_diversity_phase(double value) {
   while (value >  180.0) { value -= 360.0; }
   while (value < -180.0) { value += 360.0; }
-  man_div_phase = value;
+  div_phase = value;
   if (!suppress_popup_sliders) {
     g_idle_add(sliders_diversity_phase, NULL);
   }
   if (radio_is_remote) {
-    send_diversity(cl_sock_tcp, diversity_enabled, man_div_gain, man_div_phase);
+    send_diversity(cl_sock_tcp, diversity_enabled, div_gain, div_phase);
     return;
   }
-  radio_calc_div_params();
+  rx_set_div_ngp(div_norm, div_gain, div_phase);
 }
 
 void radio_set_diversity(int state) {
@@ -2332,7 +2320,7 @@ void radio_set_diversity(int state) {
   if (radio_is_remote) {
     if (toggled) { div_auto_hold = 0; }
 
-    send_diversity(cl_sock_tcp, state, man_div_gain, man_div_phase);
+    send_diversity(cl_sock_tcp, state, div_gain, div_phase);
   } else {
     if (toggled) { diversity_auto_set_hold(0); }
 
@@ -2369,7 +2357,8 @@ void radio_set_diversity(int state) {
     }
     schedule_high_priority();
     schedule_receive_specific();
-    radio_calc_div_params();
+    rx_flush_diversity();
+    rx_set_div_ngp(1.0, div_gain, div_phase);
 
     //
     // diversity_enabled was already set to state at the top of this block,
@@ -2510,10 +2499,6 @@ void radio_set_tune(int state) {
   schedule_receive_specific();
   g_idle_add(ext_vfo_update, NULL);
 }
-
-//int radio_is_transmitting(void) {
-//  return mox;; // | vox;
-//}
 
 double radio_get_drive(void) {
   if (transmitter != NULL) {
@@ -2948,7 +2933,7 @@ void radio_set_drive(double value) {
     // The TX gain is set on next RX/TX transition in
     // soapy_protocol_rxtx()
     //
-    if (radio_is_transmitting()) {
+    if (mox) {
       soapy_protocol_set_tx_gain(transmitter->drive);
     }
 #endif
@@ -3173,10 +3158,8 @@ static void radio_restore_state(void) {
     GetPropI0("radio_sample_rate",                           soapy_radio_sample_rate);
     GetPropI0("diversity_auto_mode",                         div_auto_mode);
     GetPropI0("diversity_enabled",                           diversity_enabled);
-    GetPropF0("diversity_gain",                              man_div_gain);
-    GetPropF0("diversity_phase",                             man_div_phase);
-    GetPropF0("diversity_cos",                               man_div_cos);
-    GetPropF0("diversity_sin",                               man_div_sin);
+    GetPropF0("diversity_gain",                              div_gain);
+    GetPropF0("diversity_phase",                             div_phase);
     GetPropI0("new_pa_board",                                new_pa_board);
     GetPropI0("region",                                      region);
     GetPropI0("atlas_penelope",                              atlas_penelope);
@@ -3399,10 +3382,8 @@ void radio_save_state(void) {
     SetPropI0("radio_sample_rate",                           soapy_radio_sample_rate);
     SetPropI0("diversity_enabled",                           diversity_enabled);
     SetPropI0("diversity_auto_mode",                         div_auto_mode);
-    SetPropF0("diversity_gain",                              man_div_gain);
-    SetPropF0("diversity_phase",                             man_div_phase);
-    SetPropF0("diversity_cos",                               man_div_cos);
-    SetPropF0("diversity_sin",                               man_div_sin);
+    SetPropF0("diversity_gain",                              div_gain);
+    SetPropF0("diversity_phase",                             div_phase);
     SetPropI0("new_pa_board",                                new_pa_board);
     SetPropI0("region",                                      region);
     SetPropI0("atlas_penelope",                              atlas_penelope);
@@ -3658,7 +3639,7 @@ gboolean my_scroll_cb(GtkWidget *w, GdkEventScroll *ev, gpointer data) {
   double step = gtk_adjustment_get_step_increment(adj);
   double value = gtk_adjustment_get_value(adj);
 
-  if (ev->direction == GDK_SCROLL_UP || ev->direction == GDK_SCROLL_DOWN) {
+  if (ev->direction == GDK_SCROLL_UP || ev->direction == GDK_SCROLL_RIGHT) {
     gtk_adjustment_set_value(adj, value + step);
     return TRUE; // signal handling finished.
   } else if (ev->direction == GDK_SCROLL_DOWN || ev->direction == GDK_SCROLL_LEFT) {

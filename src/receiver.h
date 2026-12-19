@@ -288,13 +288,14 @@ extern gboolean rx_motion_notify_event(GtkWidget *widget, GdkEventMotion *event,
 extern gboolean rx_scroll_event(GtkWidget *widget, const GdkEventScroll *event, gpointer data, int from);
 
 extern void   rx_add_iq_samples(RECEIVER *rx, double i_sample, double q_sample);
-extern void   rx_add_div_iq_samples(RECEIVER *rx, double i0, double q0, double i1, double q1);
+extern void   rx_add_div_iq_samples(double i0, double q0, double i1, double q1);
 
 extern void   rx_change_sample_rate(RECEIVER *rx, int sample_rate);
 extern void   rx_change_adc(const RECEIVER *rx);
 extern void   rx_close(const RECEIVER *rx);
 extern void   rx_create_analyzer(RECEIVER *rx);
 extern void   rx_filter_changed(RECEIVER *rx);
+extern void   rx_flush_diversity();
 extern void   rx_get_pixels(RECEIVER *rx);
 extern void   rx_get_meter(RECEIVER *rx);
 extern void   rx_frequency_changed(RECEIVER *rx);
@@ -317,6 +318,8 @@ extern void   rx_set_bandpass(const RECEIVER *rx);
 extern void   rx_set_cw_peak(const RECEIVER *rx, int state, double freq);
 extern void   rx_set_detector(const RECEIVER *rx);
 extern void   rx_set_deviation(const RECEIVER *rx);
+extern void   rx_set_div_ngp(double norm, double gain, double phase);
+extern void   rx_set_div_rot(double norm, double wr, double wi);
 extern void   rx_set_sam_mode(const RECEIVER *rx);
 extern void   rx_set_displaying(RECEIVER *rx);
 extern void   rx_set_equalizer(RECEIVER *rx);

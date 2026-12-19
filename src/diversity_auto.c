@@ -881,11 +881,6 @@ static struct div_context lastctx;
 static int div_rade_side = 1;
 
 //
-// Set when the next weight update should be applied without slewing.
-//
-static int div_jump = 0;
-
-//
 // Operator hold. The analysis carries on; only the application of its
 // answer is suspended, so the weight in force stays exactly where it was -
 // a valid way to keep a local noise source nulled, or a peak that favours
@@ -940,6 +935,8 @@ static int    norm_valid = 0;
 int           div_auto_normalise = 1;
 #endif
 
+static double div_cos = 1.0;
+static double div_sin = 0.0;
 
 //
 // Swap Null for Sum, or the other way about.
@@ -963,18 +960,14 @@ int           div_auto_normalise = 1;
 void diversity_auto_invert(void) {
   if (radio_is_remote) { return; }
 
-  auto_div_cos = -auto_div_cos;
-  auto_div_sin = -auto_div_sin;
-  auto_div_phase += 180.0;
+  div_cos = -div_cos;
+  div_sin = -div_sin;
+  div_phase += 180.0;
 
-  while (auto_div_phase >  180.0) { auto_div_phase -= 360.0; }
+  while (div_phase >  180.0) { div_phase -= 360.0; }
 
-  while (auto_div_phase < -180.0) { auto_div_phase += 360.0; }
+  while (div_phase < -180.0) { div_phase += 360.0; }
 
-  //
-  // The magnitude is unchanged, so auto_div_gain is left alone.
-  //
-  div_jump = 1;
 }
 
 void diversity_auto_set_hold(int on) {
@@ -983,15 +976,6 @@ void diversity_auto_set_hold(int on) {
   if (on == div_auto_hold) { return; }
 
   div_auto_hold = on;
-
-  if (!on) {
-    //
-    // Apply what the loop has tracked to meanwhile, in one step. Done by
-    // the analysis thread on its next block rather than here, so the
-    // weight is only ever written from one place.
-    //
-    div_jump = 1;
-  }
 
   //
   // Hold hands the weight back to the operator, so it changes whether the
@@ -1047,8 +1031,8 @@ static void div_reset_stats(void) {
   // Start the tracked readout from what is actually applied, so it does
   // not claim 0 dB / 0 degrees before the loop has produced anything.
   //
-  div_track_gain = auto_div_gain;
-  div_track_phase = auto_div_phase;
+  div_track_gain = div_gain;
+  div_track_phase = div_phase;
 }
 
 //
@@ -1058,7 +1042,7 @@ static void div_reset_stats(void) {
 // next block; what cannot wait for the next block is the weight in force,
 // because the operator would hear the step.
 //
-// auto_div_gain is the arm-1 gain in dB relative to arm 0. Attenuating arm 0
+// div_gain is the arm-1 gain in dB relative to arm 0. Attenuating arm 0
 // by delta makes arm 0 smaller, so the correct ratio falls by delta;
 // attenuating arm 1 raises it by delta. The caller names an ADC, not an
 // arm: arm 0 is the ADC RX1 is set to, so ADC2 is arm 1 only when RX1 is
@@ -1075,32 +1059,32 @@ void diversity_auto_att_changed(int a, int delta_db) {
   //
   // Scale what is being applied, then back-compute the readout, which is
   // the same order div_apply_weight() uses. Doing it the other way about
-  // would step the audio: auto_div_cos/auto_div_sin are the slewed values actually
-  // in force and auto_div_gain/auto_div_phase merely describe them.
+  // would step the audio: div_cos/div_sin are the slewed values actually
+  // in force and div_gain/div_phase merely describe them.
   //
   const double k = pow(10.0, 0.05 * shift);
-  auto_div_cos *= k;
-  auto_div_sin *= k;
-  double mag = sqrt(auto_div_cos * auto_div_cos + auto_div_sin * auto_div_sin);
+  div_cos *= k;
+  div_sin *= k;
+  double mag = sqrt(div_cos * div_cos + div_sin * div_sin);
 
   if (mag > DIV_MAX_WEIGHT) {
-    auto_div_cos *= DIV_MAX_WEIGHT / mag;
-    auto_div_sin *= DIV_MAX_WEIGHT / mag;
+    div_cos *= DIV_MAX_WEIGHT / mag;
+    div_sin *= DIV_MAX_WEIGHT / mag;
     mag = DIV_MAX_WEIGHT;
   }
 
   if (mag > 1.0e-9) {
-    auto_div_gain = 20.0 * log10(mag);
+    div_gain = 20.0 * log10(mag);
   } else {
-    auto_div_gain = -27.0;
+    div_gain = -27.0;
   }
 
-  if (auto_div_gain >  27.0) { auto_div_gain =  27.0; }
+  if (div_gain >  27.0) { div_gain =  27.0; }
 
-  if (auto_div_gain < -27.0) { auto_div_gain = -27.0; }
+  if (div_gain < -27.0) { div_gain = -27.0; }
 
   //
-  // The phase is untouched - k is real and positive - so auto_div_phase needs
+  // The phase is untouched - k is real and positive - so div_phase needs
   // no recomputing. The tracked readout moves with the applied one, since
   // the loop's answer for the old front ends is now the wrong one by
   // exactly this much.
@@ -2220,7 +2204,7 @@ static void div_norm_refresh(void) {
     return;
   }
 
-  const double c = auto_div_cos, sn = auto_div_sin;
+  const double c = div_cos, sn = div_sin;
   const double pout = norm_p0 + (c * c + sn * sn) * norm_p1 + 2.0 * (c * norm_xr + sn * norm_xi);
 
   if (!(pout > 0.0) || !(norm_p0 > 0.0)) {
@@ -2366,7 +2350,7 @@ static void div_apply_weight(double wr, double wi) {
 
   //
   // Where the loop has got to, in the units the operator reads. Kept
-  // separately from auto_div_gain/auto_div_phase, which describe what is actually
+  // separately from div_gain/div_phase, which describe what is actually
   // being applied to the samples: under Hold the two diverge, and being
   // able to see the tracked answer while the manual controls hold a
   // different one is the whole point of the control.
@@ -2390,43 +2374,32 @@ static void div_apply_weight(double wr, double wi) {
   }
 
   //
-  // The sample path reads auto_div_cos and auto_div_sin one after the other without
+  // The sample path reads div_cos and div_sin one after the other without
   // a lock, so a read can catch the old value of one and the new value of
   // the other. That costs a single sample computed with a mismatched pair
   // - inaudible - and the alternative, locking per sample at up to 384 kHz,
   // is not worth it.
   //
-  if (div_jump) {
-    //
-    // The operator asked for a different objective; go straight there so
-    // the two can be compared without waiting out the slew.
-    //
-    div_jump = 0;
-    auto_div_cos = wr;
-    auto_div_sin = wi;
-  } else {
-    auto_div_cos += DIV_SLEW_FRAC * (wr - auto_div_cos);
-    auto_div_sin += DIV_SLEW_FRAC * (wi - auto_div_sin);
-  }
+  div_cos = wr;
+  div_sin = wi;
   //
-  // Back-compute the values the menu, the props file and remote clients
-  // work in, so everything stays consistent with what is actually being
-  // applied to the samples.
+  // Back-compute gain/phase and re-calc norm
   //
-  mag = sqrt(auto_div_cos * auto_div_cos + auto_div_sin * auto_div_sin);
+  mag = sqrt(div_cos * div_cos + div_sin * div_sin);
 
   if (mag > 1.0e-9) {
-    auto_div_gain = 20.0 * log10(mag);
+    div_gain = 20.0 * log10(mag);
   } else {
-    auto_div_gain = -27.0;
+    div_gain = -27.0;
   }
 
-  if (auto_div_gain >  27.0) { auto_div_gain =  27.0; }
+  if (div_gain >  27.0) { div_gain =  27.0; }
 
-  if (auto_div_gain < -27.0) { auto_div_gain = -27.0; }
+  if (div_gain < -27.0) { div_gain = -27.0; }
 
-  auto_div_phase = atan2(auto_div_sin, auto_div_cos) * (180.0 / M_PI);
+  div_phase = atan2(div_sin, div_cos) * (180.0 / M_PI);
   div_norm_refresh();
+  rx_set_div_rot(div_norm, div_cos, div_sin);
 }
 
 static int div_occ_cmp(const void *a, const void *b) {
@@ -3440,8 +3413,8 @@ static void div_process_block(void) {
     m.live_coherence   = div_auto_coherence;
     m.live_track_gain  = div_track_gain;
     m.live_track_phase = div_track_phase;
-    m.live_cos         = auto_div_cos;
-    m.live_sin         = auto_div_sin;
+    m.live_cos         = div_cos;
+    m.live_sin         = div_sin;
     diversity_capture_block(work0, work1, &m);
   }
 
@@ -3529,7 +3502,7 @@ static void div_process_block(void) {
       // pointed at the RADE station and not at something else.
       //
       // Without this the objective and the Invert button were inert in
-      // this mode. diversity_auto_invert() turns auto_div_cos/auto_div_sin over
+      // this mode. diversity_auto_invert() turns div_cos/div_sin over
       // immediately, so the audio changed - and then the next block
       // applied the un-inverted answer again and slewed straight back,
       // which looks like a control that does not work rather than one
@@ -4046,7 +4019,7 @@ void diversity_auto_sample(double i0, double q0, double i1, double q1) {
 // Both protocols stop feeding rx_add_div_iq_samples() for the whole over:
 // new_protocol only sets RXACTION_DIV when !xmit - duplex included, see
 // update_action_table() - and old_protocol guards the diversity mixer on
-// !radio_is_transmitting(). So the analysis stream acquires a hole that
+// !xmit. So the analysis stream acquires a hole that
 // nothing else reports. q_pending_drop counts only blocks lost to a full
 // queue, and no context has changed, so without this the correlator would
 // track straight through it: the first block after the over would splice
@@ -4056,7 +4029,7 @@ void diversity_auto_sample(double i0, double q0, double i1, double q1) {
 // mechanism exists to prevent, so route the transmit gap into it and let
 // the worker re-acquire off the first clean block.
 //
-// Nothing here touches the applied weight. auto_div_cos/auto_div_sin are written
+// Nothing here touches the applied weight. div_cos/div_sin are written
 // only by div_apply_weight(), and every path that has no answer to give
 // sets div_auto_holding and returns without calling it - so the gain and
 // phase in force when the over started stay in force until a new lock
@@ -4467,8 +4440,8 @@ void diversity_auto_get_status(DIV_STATUS *st) {
   st->arm_db          = div_auto_arm_db;
   st->occ_lo          = div_auto_occ_lo;
   st->occ_hi          = div_auto_occ_hi;
-  st->gain            = auto_div_gain;
-  st->phase           = auto_div_phase;
+  st->gain            = div_gain;
+  st->phase           = div_phase;
   st->track_gain      = div_track_gain;
   st->track_phase     = div_track_phase;
   st->rade_quality    = rade_corr_quality;
@@ -4479,7 +4452,7 @@ void diversity_auto_get_status(DIV_STATUS *st) {
 // already reads, so the status line, the antenna line and the panadapter
 // overlay need no remote-aware code of their own.
 //
-// auto_div_gain/auto_div_phase are the applied weight and are written here too: on
+// div_gain/div_phase are the applied weight and are written here too: on
 // a client they are what the sliders show, and while the loop owns them
 // the radio is the only thing that knows what they are.
 //
@@ -4507,8 +4480,8 @@ void diversity_auto_apply_status(const DIV_STATUS *st) {
   div_auto_arm_db        = st->arm_db;
   div_auto_occ_lo        = st->occ_lo;
   div_auto_occ_hi        = st->occ_hi;
-  auto_div_gain          = st->gain;
-  auto_div_phase         = st->phase;
+  div_gain          = st->gain;
+  div_phase         = st->phase;
   div_track_gain         = st->track_gain;
   div_track_phase        = st->track_phase;
   rade_corr_quality      = st->rade_quality;

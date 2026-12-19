@@ -766,7 +766,7 @@ static gboolean autoreport_handler(gpointer data) {
     }
   }
   if (client->auto_reporting > 2) {
-    int state = radio_is_transmitting();
+    int state = mox;
     if (state != client->last_ptt) {
       char reply[256];
       snprintf(reply,  sizeof(reply), state ? "TX;" : "RX;");
@@ -2839,7 +2839,7 @@ static int parse_cmd(gpointer data) {
       snprintf(reply,  sizeof(reply), "IF%011lld%04d%+06lld%d%d%d%02d%d%d%d%d%d%d%02d%d;",
                vfo[VFO_A].ctun ? vfo[VFO_A].ctun_frequency : vfo[VFO_A].frequency,
                vfo[VFO_A].step, vfo[VFO_A].rit, vfo[VFO_A].rit_enabled, tx_xit_en,
-               0, 0, radio_is_transmitting(), mode, 0, 0, split, tx_ctcss_en ? 2 : 0, tx_ctcss, 0);
+               0, 0, mox, mode, 0, 0, split, tx_ctcss_en ? 2 : 0, tx_ctcss, 0);
       send_resp(client->fd, reply);
     }
     break;
@@ -4105,7 +4105,7 @@ static gpointer ptt_server(gpointer data) {
       pttin = new;
       schedule_action(PTT, pttin ? PRESSED : RELEASED, 0);
     }
-    new = radio_is_transmitting();
+    new = mox;
     //
     // Set RTS to the transmitting state (if changed)
     //

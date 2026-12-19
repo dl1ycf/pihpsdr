@@ -699,7 +699,7 @@ int process_action(gpointer data) {
           // TX: start transmitting
           // RX: start recording (CAPTURE) or replaying (REPLAY)
           //
-          if (radio_is_transmitting()) {
+          if (mox) {
             radio_start_xmit_captured_data();  // adjust Mic gain etc.
             capture_replay_pointer = 0;
             capture_state = CAP_XMIT;
@@ -815,32 +815,32 @@ int process_action(gpointer data) {
     break;
   case DIV_GAIN:
     if (a->mode == RELATIVE) {
-      radio_set_diversity_gain(man_div_gain + (double)a->val * 0.05);
+      radio_set_diversity_gain(div_gain + (double)a->val * 0.05);
     }
     break;
   case DIV_GAIN_COARSE:
     if (a->mode == RELATIVE) {
-      radio_set_diversity_gain(man_div_gain + (double)a->val * 0.25);
+      radio_set_diversity_gain(div_gain + (double)a->val * 0.25);
     }
     break;
   case DIV_GAIN_FINE:
     if (a->mode == RELATIVE) {
-      radio_set_diversity_gain(man_div_gain + (double)a->val * 0.01);
+      radio_set_diversity_gain(div_gain + (double)a->val * 0.01);
     }
     break;
   case DIV_PHASE:
     if (a->mode == RELATIVE) {
-      radio_set_diversity_phase(man_div_phase + (double)a->val * 0.5);
+      radio_set_diversity_phase(div_phase + (double)a->val * 0.5);
     }
     break;
   case DIV_PHASE_COARSE:
     if (a->mode == RELATIVE) {
-      radio_set_diversity_phase(man_div_phase + (double)a->val * 2.5);
+      radio_set_diversity_phase(div_phase + (double)a->val * 2.5);
     }
     break;
   case DIV_PHASE_FINE:
     if (a->mode == RELATIVE) {
-      radio_set_diversity_phase(man_div_phase + (double)a->val * 0.1);
+      radio_set_diversity_phase(div_phase + (double)a->val * 0.1);
     }
     break;
   case DRIVE:
@@ -850,7 +850,7 @@ int process_action(gpointer data) {
     }
     break;
   case DUPLEX:
-    if (transmitter != NULL && !radio_is_transmitting() && a->mode == PRESSED) {
+    if (transmitter != NULL && !mox && a->mode == PRESSED) {
       radio_set_duplex(NOT(duplex));
     }
     break;

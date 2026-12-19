@@ -250,6 +250,8 @@ extern int n_adc;
 //
 enum {
   DIV_MANUAL = 0,     // manual gain/phase only
+  DIV_WDSP_FLOOR,     // WDSP floor mode
+  DIV_WDSP_NNR,       // WDSP NNR mode
   DIV_AUTO_SUM,       // co-phase the two antennas (maximum ratio combining)
   DIV_AUTO_NULL,      // minimise the correlated component (noise cancelling)
   DIV_AUTO_BEST       // use whichever antenna has the better SNR
@@ -257,11 +259,7 @@ enum {
 
 extern int diversity_enabled;
 extern int div_auto_mode;
-extern double auto_div_cos, auto_div_sin;
-extern double div_norm;         // output-level normaliser, 1.0 when off
-extern double man_div_cos, man_div_sin;
-extern double man_div_gain, man_div_phase;
-extern double auto_div_gain, auto_div_phase;
+extern double div_gain, div_phase, div_norm;
 
 extern int capture_state;
 extern const int capture_max;
@@ -394,7 +392,6 @@ extern int compare_doubles(const void *a, const void *b);
 extern int  radio_client_change_receivers(gpointer data);
 extern int  radio_client_start(gpointer data);
 extern int  radio_client_set_mox(gpointer data);
-extern int  radio_client_set_vox(gpointer data);
 extern int  radio_client_set_tune(gpointer data);
 extern int  radio_client_set_twotone(gpointer data);
 extern int  radio_client_set_txnoise(gpointer data);
@@ -411,10 +408,6 @@ extern void my_combo_attach(GtkGrid *grid, GtkWidget *combo, int row, int col, i
 extern gboolean my_scroll_cb(GtkWidget *w, GdkEventScroll *ev, gpointer data);
 extern int my_range_get_value_as_int(GtkRange *w);
 
-//
-// MOX state
-//
-static inline int radio_is_transmitting() { return mox; }
 //
 // Macro to flag an unimplemented client/server feature,
 // or a client trying to do things only a server should do.

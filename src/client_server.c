@@ -378,8 +378,8 @@ void send_radio_data(int sock) {
   data.drive_min = to_double(drive_min);
   data.drive_max = to_double(drive_max);
   data.drive_digi_max = to_double(drive_digi_max);
-  data.man_div_gain = to_double(man_div_gain);
-  data.man_div_phase = to_double(man_div_phase);
+  data.div_gain = to_double(div_gain);
+  data.div_phase = to_double(div_phase);
   for (int i = 0; i < 11; i++) {
     data.pa_trim[i] = to_double(pa_trim[i]);
   }
@@ -816,8 +816,8 @@ void send_diversity(int s, int enabled, double gain, double phase) {
   SYNC(command.header.sync);
   command.header.data_type = to_16(CMD_DIVERSITY);
   command.diversity_enabled = enabled;
-  command.man_div_gain = to_double(gain);
-  command.man_div_phase =  to_double(phase);
+  command.div_gain = to_double(gain);
+  command.div_phase =  to_double(phase);
   send_tcp(s, (char *)&command, sizeof(command));
 }
 

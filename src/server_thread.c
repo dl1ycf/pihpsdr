@@ -2129,8 +2129,8 @@ static int server_command(gpointer data) {
     suppress_popup_sliders++;
     div_auto_mode = command->div_auto_mode;
     radio_set_diversity(command->diversity_enabled);
-    radio_set_diversity_gain(from_double(command->man_div_gain));
-    radio_set_diversity_phase(from_double(command->man_div_phase));
+    radio_set_diversity_gain(from_double(command->div_gain));
+    radio_set_diversity_phase(from_double(command->div_phase));
     suppress_popup_sliders--;
   }
   break;

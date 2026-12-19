@@ -430,7 +430,7 @@ static gpointer remote_txaudio_thread(gpointer data) {
         //
         tx_pcm_buf[tx_pcm_idx++] = (opus_int16)(sample * 32767.0);
         if (tx_pcm_idx >= OPUS_FRAME_SIZE) {
-          if ((radio_is_transmitting() || vox_triggered) && !cwmode) {
+          if ((mox || vox_triggered) && !cwmode) {
             //
             // The actual transmission of the mic audio samples only takes  place
             // if we *need* them (note VOX is handled locally)
@@ -464,7 +464,7 @@ static gpointer remote_txaudio_thread(gpointer data) {
         int32_t s = (int32_t)(sample  * 32766.672 + 32767.5) - 32767;
         txaudio_data.samples[txaudio_buffer_index++] = to_16(s);
         if (txaudio_buffer_index >= AUDIO_DATA_SIZE) {
-          if ((radio_is_transmitting() || vox_triggered) && !cwmode) {
+          if ((mox || vox_triggered) && !cwmode) {
             //
             // The actual transmission of the mic audio samples only takes  place
             // if we *need* them (note VOX is handled locally)
@@ -773,7 +773,7 @@ gpointer client_udp_thread(gpointer arg) {
       for (int i = 0; i < numsamples; i++) {
         double left_sample = from_16(rxdata->samples[i]) * 0.00003051;
         double right_sample = left_sample;
-        if (radio_is_transmitting() && (!duplex || mute_rx_while_transmitting)) {
+        if (mox && (!duplex || mute_rx_while_transmitting)) {
           left_sample = 0.0;
           right_sample = 0.0;
         }
@@ -807,7 +807,7 @@ gpointer client_udp_thread(gpointer arg) {
         for (int i = 0; i < nsamples; i++) {
           double left_sample  = pcm_out[i] * 0.000030517578125;
           double right_sample = left_sample;
-          if (radio_is_transmitting() && (!duplex || mute_rx_while_transmitting)) {
+          if (mox && (!duplex || mute_rx_while_transmitting)) {
             left_sample = right_sample = 0.0;
           }
           if (rx->mute_radio || (rx != active_receiver && rx->mute_when_not_active)) {
@@ -1111,8 +1111,8 @@ static gpointer client_tcp_thread(gpointer arg) {
       drive_min = from_double(data.drive_min);
       drive_max = from_double(data.drive_max);
       drive_digi_max = from_double(data.drive_digi_max);
-      man_div_gain = from_double(data.man_div_gain);
-      man_div_phase = from_double(data.man_div_phase);
+      div_gain = from_double(data.div_gain);
+      div_phase = from_double(data.div_phase);
       for (int i = 0; i < 11; i++) {
         pa_trim[i] = from_double(data.pa_trim[i]);
       }

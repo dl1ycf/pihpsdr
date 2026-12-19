@@ -1083,7 +1083,7 @@ void vfo_update(void) {
   //
   // Adjust VFO_A frequency for RIT/XIT
   //
-  if (radio_is_transmitting() && txvfo == 0) {
+  if (mox && txvfo == 0) {
     if (vfo[0].xit_enabled) { af += vfo[0].xit; }
   } else {
     if (vfo[0].rit_enabled) { af += vfo[0].rit; }
@@ -1091,7 +1091,7 @@ void vfo_update(void) {
   //
   // Adjust VFO_B frequency for RIT/XIT
   //
-  if (radio_is_transmitting() && txvfo == 1) {
+  if (mox && txvfo == 1) {
     if (vfo[1].xit_enabled) { af += vfo[1].xit; }
   } else {
     if (vfo[1].rit_enabled) { bf += vfo[1].rit; }
@@ -1109,7 +1109,7 @@ void vfo_update(void) {
   // -----------------------------------------------------------
   if (vfl->vfo_a_l >= 0) {
     cairo_move_to(cr, vfl->vfo_a_l, vfl->vfo_a_y);
-    if (txvfo == 0 && (radio_is_transmitting() || oob)) {
+    if (txvfo == 0 && (mox || oob)) {
       cairo_set_source_rgba(cr, COLOUR_ALARM);
     } else if (vfo[0].entered_frequency[0]) {
       cairo_set_source_rgba(cr, COLOUR_ATTN);
@@ -1158,7 +1158,7 @@ void vfo_update(void) {
   // -----------------------------------------------------------
   if (vfl->vfo_b_l >= 0) {
     cairo_move_to(cr, vfl->vfo_b_l, vfl->vfo_b_y);
-    if (txvfo == 1 && (radio_is_transmitting() || oob)) {
+    if (txvfo == 1 && (mox || oob)) {
       cairo_set_source_rgba(cr, COLOUR_ALARM);
     } else if (vfo[1].entered_frequency[0]) {
       cairo_set_source_rgba(cr, COLOUR_ATTN);
@@ -1437,10 +1437,10 @@ void vfo_update(void) {
   // -----------------------------------------------------------
   if (vfl->eq_x != 0) {
     cairo_move_to(cr, vfl->eq_x, vfl->eq_y);
-    if (radio_is_transmitting() && transmitter->eq_enable) {
+    if (mox && transmitter->eq_enable) {
       cairo_set_source_rgba(cr, COLOUR_ATTN);
       cairo_show_text(cr, "TxEQ");
-    } else if (!radio_is_transmitting() && active_receiver->eq_enable) {
+    } else if (!mox && active_receiver->eq_enable) {
       cairo_set_source_rgba(cr, COLOUR_ATTN);
       cairo_show_text(cr, "RxEQ");
     } else {

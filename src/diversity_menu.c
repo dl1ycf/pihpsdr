@@ -275,16 +275,16 @@ static void sanitize_man_values() {
   //
   // set coarse/fine values from "sanitized" actual values
   //
-  if (man_div_gain >  27.0) { man_div_gain = 27.0; }
-  if (man_div_gain < -27.0) { man_div_gain = -27.0; }
-  while (man_div_phase >  180.0) { man_div_phase -= 360.0; }
-  while (man_div_phase < -180.0) { man_div_phase += 360.0; }
-  gain_coarse = 2.0 * round(0.5 * man_div_gain);
-  if (man_div_gain >  25.0) { gain_coarse = 25.0; }
-  if (man_div_gain < -25.0) { gain_coarse = -25.0; }
-  gain_fine = man_div_gain - gain_coarse;
-  phase_coarse = 4.0 * round(man_div_phase * 0.25);
-  phase_fine = man_div_phase - phase_coarse;
+  if (div_gain >  27.0) { div_gain = 27.0; }
+  if (div_gain < -27.0) { div_gain = -27.0; }
+  while (div_phase >  180.0) { div_phase -= 360.0; }
+  while (div_phase < -180.0) { div_phase += 360.0; }
+  gain_coarse = 2.0 * round(0.5 * div_gain);
+  if (div_gain >  25.0) { gain_coarse = 25.0; }
+  if (div_gain < -25.0) { gain_coarse = -25.0; }
+  gain_fine = div_gain - gain_coarse;
+  phase_coarse = 4.0 * round(div_phase * 0.25);
+  phase_fine = div_phase - phase_coarse;
 }
 
 static void enable_cb(GtkWidget *widget, gpointer data) {
@@ -304,42 +304,42 @@ static void att_cb(GtkWidget *widget, gpointer data) {
 
 static void gain_coarse_changed_cb(GtkWidget *widget, gpointer data) {
   gain_coarse = gtk_range_get_value(GTK_RANGE(widget));
-  man_div_gain = gain_coarse + gain_fine;
+  div_gain = gain_coarse + gain_fine;
   if (radio_is_remote) {
-    send_diversity(cl_sock_tcp, diversity_enabled, man_div_gain, man_div_phase);
+    send_diversity(cl_sock_tcp, diversity_enabled, div_gain, div_phase);
     return;
   }
-  radio_calc_div_params();
+  rx_set_div_ngp(1.0, div_gain, div_phase);
 }
 
 static void gain_fine_changed_cb(GtkWidget *widget, gpointer data) {
   gain_fine = gtk_range_get_value(GTK_RANGE(widget));
-  man_div_gain = gain_coarse + gain_fine;
+  div_gain = gain_coarse + gain_fine;
   if (radio_is_remote) {
-    send_diversity(cl_sock_tcp, diversity_enabled, man_div_gain, man_div_phase);
+    send_diversity(cl_sock_tcp, diversity_enabled, div_gain, div_phase);
     return;
   }
-  radio_calc_div_params();
+  rx_set_div_ngp(1.0, div_gain, div_phase);
 }
 
 static void phase_coarse_changed_cb(GtkWidget *widget, gpointer data) {
   phase_coarse = gtk_range_get_value(GTK_RANGE(widget));
-  man_div_phase = phase_coarse + phase_fine;
+  div_phase = phase_coarse + phase_fine;
   if (radio_is_remote) {
-    send_diversity(cl_sock_tcp, diversity_enabled, man_div_gain, man_div_phase);
+    send_diversity(cl_sock_tcp, diversity_enabled, div_gain, div_phase);
     return;
   }
-  radio_calc_div_params();
+  rx_set_div_ngp(1.0, div_gain, div_phase);
 }
 
 static void phase_fine_changed_cb(GtkWidget *widget, gpointer data) {
   phase_fine = gtk_range_get_value(GTK_RANGE(widget));
-  man_div_phase = phase_coarse + phase_fine;
+  div_phase = phase_coarse + phase_fine;
   if (radio_is_remote) {
-    send_diversity(cl_sock_tcp, diversity_enabled, man_div_gain, man_div_phase);
+    send_diversity(cl_sock_tcp, diversity_enabled, div_gain, div_phase);
     return;
   }
-  radio_calc_div_params();
+  rx_set_div_ngp(1.0, div_gain, div_phase);
 }
 
 
@@ -594,7 +594,7 @@ static int status_update_cb(gpointer data) {
   }
 
   if (!div_auto_running) {
-    div_status_set("Auto off", "", "", "", auto_div_gain, auto_div_phase);
+    div_status_set("Auto off", "", "", "", div_gain, div_phase);
     return G_SOURCE_CONTINUE;
   }
 
@@ -605,8 +605,8 @@ static int status_update_cb(gpointer data) {
   // the one being applied - seeing the two apart is the point of it. The
   // sliders show what is applied.
   //
-  const double g = div_auto_hold ? div_track_gain  : auto_div_gain;
-  const double p = div_auto_hold ? div_track_phase : auto_div_phase;
+  const double g = div_auto_hold ? div_track_gain  : div_gain;
+  const double p = div_auto_hold ? div_track_phase : div_phase;
   //
   // "*" on the tag: the window ran past the Nyquist limit for this sample
   // rate and was clamped, so it is not the one that was asked for.
@@ -737,8 +737,6 @@ static void mode_changed_cb(GtkWidget *widget, gpointer data) {
     // the coarse/fine value and change the GUI elements, which then
     // will fire the callbacks
     //
-    man_div_gain = auto_div_gain;
-    man_div_phase = auto_div_phase;
     sanitize_man_values();
     gtk_range_set_value(GTK_RANGE(gain_coarse_scale), gain_coarse);
     gtk_range_set_value(GTK_RANGE(gain_fine_scale), gain_fine);

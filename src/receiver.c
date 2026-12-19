@@ -951,6 +951,16 @@ RECEIVER *rx_create_receiver(int id, int width, int height) {
   create_anbEXT(rx->id, 1, rx->buffer_size, rx->sample_rate, 0.0001, 0.0001, 0.0001, 0.05, 20);
   create_nobEXT(rx->id, 1, 0, rx->buffer_size, rx->sample_rate, 0.0001, 0.0001, 0.0001, 0.05, 20);
   //
+  // If this is RX1, create DIVERSITY mixer
+  //
+  if (rx->id == 0) {
+    create_divEXT(0, 1, 2, 64);  // id=0, run always, 2 channels to mix, 64 samples per chunk
+    SetEXTDIVBuffsize(0, 64);
+    SetEXTDIVOutput(0, 2);
+    SetEXTDIVRun(0, 1);
+    rx_set_div_ngp(div_norm, div_gain, div_phase);
+  }
+  //
   // Some WDSP settings that are never changed
   //
   SetRXABandpassRun(rx->id, 1);       // enable Bandbass
@@ -1142,7 +1152,7 @@ static void rx_process_buffer(RECEIVER *rx) {
 #endif
   double unscale = 1.0 / scale;
   // Without DUPLEX; xmit will always be false.
-  int xmit = radio_is_transmitting();
+  int xmit = mox;
 #if 0
   //
   // print the "punch" of the RX audio. This is experimental code
@@ -1305,37 +1315,119 @@ void rx_add_iq_samples(RECEIVER *rx, double i_sample, double q_sample) {
   }
 }
 
-void rx_add_div_iq_samples(RECEIVER *rx, double i0, double q0, double i1, double q1) {
-  ASSERT_SERVER();
-  double i_sample, q_sample;
+///////////////////////////////////////////////////////////////////
+//
+// DIVERSITY.
+// This is fixed to "2 inputs  - 1 output"
+//
+///////////////////////////////////////////////////////////////////
+//
+// a.) rotation constants, buffers, and filling
+//
+   static double Irotate[2];
+   static double Qrotate[2];
+   static int div_count = 0;
 
-  if (div_auto_mode == DIV_MANUAL) {
-    //
-    // Take the "manual" values derived from the "manual" gain and phase
-    i_sample = i0 + (man_div_cos * i1 - man_div_sin * q1);
-    q_sample = q0 + (man_div_sin * i1 + man_div_cos * q1);
-  } else  {
-    //
-    // Feed the raw, uncombined pair to the auto-phasing analysis. This
-    // happens before the summation below and before the noise blanker, so
-    // both antennas are seen with identical (that is, no) processing.
-    //
-    if (div_auto_running) { diversity_auto_sample(i0, q0, i1, q1); }
-    i_sample = i0 + (auto_div_cos * i1 - auto_div_sin * q1);
-    q_sample = q0 + (auto_div_sin * i1 + auto_div_cos * q1);
-    //
-    // Held at the level of arm 0 alone when the normaliser is on; 1.0
-    // otherwise. See div_norm_refresh() in diversity_auto.c.
-    //
-    i_sample *= div_norm;
-    q_sample *= div_norm;
+//
+// The WDSP diversity mixer is set up upon program start, and
+// remains forever. It is just not used when not using diversity.
+// The following functions is used to flush it 
+//
+void rx_flush_diversity() {
+  div_count = 0;
+  flush_divEXT(0);
+}
+
+void rx_set_div_rot(double norm, double wr, double wi) {
+  //
+  // This sets the rotation parameters from Normalization,
+  // and the Cos/Sin values
+  //
+  Irotate[0] = norm;
+  Qrotate[0] = 0.0;
+  Irotate[1] = wr;
+  Qrotate[1] = wi;
+  SetEXTDIVRotate(0, 2, Irotate, Qrotate);
+}
+
+void rx_set_div_ngp(double norm, double gain, double phase) {
+  //
+  // This re-calculates the rotation parameters from Normalization,
+  // Gain and Phase
+  //
+  double amplitude = norm * pow(10.0, 0.05 * gain);
+  double arg = phase * 0.017453292519943295769236907684886; // Pi/180;
+  Irotate[0] = norm;
+  Qrotate[0] = 0.0;
+  Irotate[1] = amplitude * cos(arg);
+  Qrotate[1] = amplitude * sin(arg);
+  SetEXTDIVRotate(0, 2, Irotate, Qrotate);
+}
+
+void rx_add_div_iq_samples(double i0, double q0, double i1, double q1) {
+  ASSERT_SERVER();
+  //
+  // Collect inputs samples in bunches of 64, 
+  // involve mixer, and deliver samples to RX1 and RX2
+  //
+  static double x0sample[128];
+  static double x1sample[128];
+  static double outsample[128];
+  double *in[2] = {x0sample, x1sample};
+  RECEIVER *rx1 = receiver[0];
+
+  if (rx1->txrxcount < rx1->txrxmax) {
+    i0 = 0.0;
+    q0 = 0.0;
+    i1 = 0.0;
+    q1 = 0.0;
+    rx1->txrxcount++;
   }
 
   //
-  // Note that we sum the second channel onto the first one
-  // and then simply pass to add_iq_samples
+  // If we are using our own "auto diversity" mixer,
+  // feed the samples to that mixer such that it can analyze
   //
-  rx_add_iq_samples(rx, i_sample, q_sample);
+  if (div_auto_running) {
+    diversity_auto_sample(i0, q0, i1, q1);
+  }
+
+  x0sample[2 * div_count]     = i0;
+  x0sample[2 * div_count + 1] = q0;
+  x1sample[2 * div_count]     = i1;
+  x1sample[2 * div_count + 1] = q1;
+  div_count++;
+  if (div_count >= 64) {
+    div_count = 0;
+    xdivEXT(0, 64,  in, outsample);
+    //
+    // Feed modified output samples to RX1
+    //
+    for (int i = 0; i < 64; i++) {
+      rx1->iq_input_buffer[rx1->samples * 2] = outsample[2 * i];
+      rx1->iq_input_buffer[(rx1->samples * 2) + 1] = outsample[2 * i + 1];
+      rx1->samples = rx1->samples + 1;
+      if (rx1->samples >= rx1->buffer_size) {
+        rx_full_buffer(rx1);
+        rx1->samples = 0;
+      }
+    } 
+    if (receivers > 1) {
+      //
+      // Feed unmodified "secondary ADC" samples to RX2, if it exists
+      //
+      RECEIVER *rx2 = receiver[1];
+      for (int i = 1; i < 64; i++) {
+        rx2->iq_input_buffer[rx2->samples * 2] = x1sample[2 * i];
+        rx2->iq_input_buffer[(rx2->samples * 2) + 1] = x1sample[2 * i + 1];
+        rx2->samples = rx2->samples + 1;
+        if (rx2->samples >= rx2->buffer_size) {
+          rx_full_buffer(rx2);
+          rx2->samples = 0;
+        }
+      } 
+    }
+  }
 }
 
 void rx_update_width(RECEIVER *rx) {
