@@ -374,20 +374,20 @@ static void* keyer_thread(void *arg) {
     // switch back to RX. This is flagged by the variable enforce_cw_vox.
     //
     txmode = vfo_get_tx_mode();
-    moxbefore = mox;
+    moxbefore = isTransmitting;
     if (enforce_cw_vox) { moxbefore = 0; }
     cwvox = 0; // if not using CW break-in this will stay at zero
     if (cw_breakin && (txmode == modeCWU || txmode == modeCWL)) {
-      g_idle_add(ext_radio_set_mox, GINT_TO_POINTER(1));
+      g_idle_add(ext_radio_set_xmit, GINT_TO_POINTER(1));
       //
-      // Wait for mox, that is, wait for WDSP shutting down the RX and
+      // Wait for xmit, that is, wait for WDSP shutting down the RX and
       // firing up the TX. This induces a small delay when hitting the key for
       // the first time, but excludes that the first dot is swallowed.
-      // Note: if out-of-band, mox will never come, therefore
+      // Note: if out-of-band, xmit will never come, therefore
       // give up after 200 msec.
       //
       i = 200;
-      while (!mox && i-- > 0) { usleep(1000L); }
+      while (!isTransmitting && i-- > 0) { usleep(1000L); }
       cwvox = (int) cw_keyer_hang_time;
     }
     key_state = CHECK;
@@ -410,14 +410,14 @@ static void* keyer_thread(void *arg) {
         if (cwvox == 0) {
           // we have just reduced cwvox from 1 to 0.
           if (!moxbefore) {
-            g_timeout_add(50, ext_radio_set_mox, GINT_TO_POINTER(0));
+            g_timeout_add(50, ext_radio_set_xmit, GINT_TO_POINTER(0));
             // Wait for MOX really gone. This is necessary since otherwise we may
             // still "see" PTT active upon the next key stroke and therefore fail
             // to go into CW-vox mode. However, only wait up to 250 msec
             // in order not to be
             // "caught" here.
             i = 250;
-            while (mox && i-- > 0) { usleep(1000L); }
+            while (isTransmitting && i-- > 0) { usleep(1000L); }
           }
         } else {
           key_state = CHECK;

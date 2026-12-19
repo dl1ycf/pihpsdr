@@ -513,7 +513,7 @@ void audio_write(RECEIVER *rx, double left, double right) {
   //
   // When transmitting while not doing duplex, quickly return
   //
-  if (rx == active_receiver && mox && !duplex) { return; }
+  if (rx == active_receiver && isTransmitting && !duplex) { return; }
   volatile audio_data *ad = rx->audio_handle;
   if (ad == NULL) { return; }
   g_mutex_lock((GMutex *)(&ad->audio_mutex));

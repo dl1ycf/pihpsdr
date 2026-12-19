@@ -976,7 +976,7 @@ static long long channel_freq(int chan) {
   }
   // Radios (especially with small FPGAs) may use RX1/RX2 for feedback while transmitting,
   //
-  if (mox && transmitter->puresignal && (chan == rx_feedback_channel()
+  if (isTransmitting && transmitter->puresignal && (chan == rx_feedback_channel()
       || chan == tx_feedback_channel())) {
     vfonum = -1;
   }
@@ -1096,9 +1096,9 @@ static void process_control_bytes(void) {
     // TODO: what if hpsdr_ptt goes to zero while we
     //       are tuning or two-toning?
     if (hpsdr_ptt) {
-      g_idle_add(ext_radio_set_mox, GINT_TO_POINTER(1));
+      g_idle_add(ext_radio_set_xmit, GINT_TO_POINTER(1));
     } else {
-      g_timeout_add(ptt_delay, ext_radio_set_mox, GINT_TO_POINTER(0));
+      g_timeout_add(ptt_delay, ext_radio_set_xmit, GINT_TO_POINTER(0));
     }
   }
   if ((device == DEVICE_HERMES_LITE2) && (control_in[0] & 0x80)) {
@@ -1153,7 +1153,7 @@ static void process_control_bytes(void) {
       }
       if (!TxInhibit && data == 0) {
         TxInhibit = 1;
-        g_idle_add(ext_radio_set_mox, GINT_TO_POINTER(0));
+        g_idle_add(ext_radio_set_xmit, GINT_TO_POINTER(0));
       }
       if (data == 1) { TxInhibit = 0; }
     } else {
@@ -1198,7 +1198,7 @@ static void process_control_bytes(void) {
       // until the first packet reporting "no underflow" after each
       // RX/TX transition.
       //
-      if (!mox) {
+      if (!isTransmitting) {
         // during RX: set flag to zero
         tx_fifo_flag = 0;
         tx_fifo_underrun = 0;
@@ -1342,7 +1342,7 @@ static void process_ozy_byte(int b) {
   case RIGHT_SAMPLE_LOW:
     right_sample |= (int)((unsigned char)b & 0xFF);
     right_sample_double = (double)right_sample * 1.1920928955078125E-7;
-    if (mox && transmitter->puresignal) {
+    if (isTransmitting && transmitter->puresignal) {
       //
       // transmitting with PureSignal. Get sample pairs and feed to pscc
       //
@@ -1359,7 +1359,7 @@ static void process_ozy_byte(int b) {
                              right_sample_double_rx);
       }
     }
-    if (!mox && diversity_enabled) {
+    if (!isTransmitting && diversity_enabled) {
       //
       // receiving with DIVERSITY. Get sample pairs and feed to diversity mixer.
       // If the second RX is running, feed aux samples to that receiver.
@@ -1374,7 +1374,7 @@ static void process_ozy_byte(int b) {
                               left_sample_double_aux, right_sample_double_aux);
       }
     }
-    if ((!mox || duplex) && !diversity_enabled) {
+    if ((!isTransmitting || duplex) && !diversity_enabled) {
       //
       // RX without DIVERSITY. Feed samples to RX1 and RX2
       //
@@ -1473,7 +1473,7 @@ static gpointer process_ozy_input_buffer_thread(gpointer arg) {
 
 void old_protocol_audio_samples(double left, double right) {
   ASSERT_SERVER();
-  if (!mox) {
+  if (!isTransmitting) {
     pthread_mutex_lock(&audio_mutex);
     if (txring_count < 0) {
       txring_count++;
@@ -1537,7 +1537,7 @@ void old_protocol_audio_samples(double left, double right) {
 
 void old_protocol_iq_samples(double isample, double qsample, double side) {
   ASSERT_SERVER();
-  if (mox) {
+  if (isTransmitting) {
     pthread_mutex_lock(&audio_mutex);
     if (txring_count < 0) {
       txring_count++;
@@ -1718,7 +1718,7 @@ static void ozy_send_buffer(unsigned char *buffer) {
 #endif
     buffer[C2] = 0x00;
     buffer[C3] = 0x00;
-    if (mox) {
+    if (isTransmitting) {
       buffer[C2] |= txband->OCtx << 1;
       if (transmitter->tune) {
         if (full_tune || memory_tune) {
@@ -1768,7 +1768,7 @@ static void ozy_send_buffer(unsigned char *buffer) {
     // the feedback signal is routed automatically/internally
     // If feedback is to the second ADC, leave RX1 ANT settings untouched
     //
-    if (mox && transmitter->puresignal) { i = adc[2].antenna; }
+    if (isTransmitting && transmitter->puresignal) { i = adc[2].antenna; }
     if (device == DEVICE_ORION2 || device == DEVICE_G2E) {
       i += 100;
     } else if (new_pa_board) {
@@ -1851,7 +1851,7 @@ static void ozy_send_buffer(unsigned char *buffer) {
     // and this should be
     //  enough.
     //
-    if (mox || hpsdr_ptt) {
+    if (isTransmitting || hpsdr_ptt) {
       i = transmitter->antenna;
       //
       // TX antenna outside allowd range: this cannot happen.
@@ -1953,12 +1953,12 @@ static void ozy_send_buffer(unsigned char *buffer) {
       if (rxb == band6) { buffer[C3] = buffer[C3] | 0x40; }
       if (txband->disablePA || !pa_enabled) {
         buffer[C3] |= 0x80; // disable Alex T/R relay
-        if (mox) {
+        if (isTransmitting) {
           buffer[C2] |= 0x40; // Manual Filter Selection
           buffer[C3] |= 0x20; // bypass all RX filters
         }
       }
-      if (!mox && adc[0].filter_bypass) {
+      if (!isTransmitting && adc[0].filter_bypass) {
         buffer[C2] |= 0x40; // Manual Filter Selection
         buffer[C3] |= 0x20; // bypass all RX filters
       }
@@ -1968,7 +1968,7 @@ static void ozy_send_buffer(unsigned char *buffer) {
       // un-altered. This is not necessary for feedback at the "ByPass" jack since filter bypass
       // is realised in hardware here.
       //
-      if (mox && transmitter->puresignal && adc[2].antenna == 6) {
+      if (isTransmitting && transmitter->puresignal && adc[2].antenna == 6) {
         buffer[C2] |= 0x40;  // enable manual filter selection
         buffer[C3] &= 0x80;  // preserve ONLY "PA enable" bit and clear all filters including "6m LNA"
         buffer[C3] |= 0x20;  // bypass all RX filters
@@ -2051,7 +2051,7 @@ static void ozy_send_buffer(unsigned char *buffer) {
         // of C4 to allow using the full range in bits 0-5.
         //
         int rxgain = adc[active_receiver->adc].gain + 12; // -12..48 to 0..60
-        if (mox) {
+        if (isTransmitting) {
           //
           // If have_rx_gain, the "TX attenuation range" is extended from
           // -29 to +31 which is then mapped to 60 ... 0
@@ -2073,7 +2073,7 @@ static void ozy_send_buffer(unsigned char *buffer) {
         if (receivers > 1 && receiver[1]->adc == 0) {
           newatt0 = adc[0].attenuation & 0x1F;
         }
-        if (mox) {
+        if (isTransmitting) {
           if (pa_enabled && !txband->disablePA) {
             newatt0 = 0x1F;
           }
@@ -2098,7 +2098,7 @@ static void ozy_send_buffer(unsigned char *buffer) {
         if (receivers > 1 && receiver[1]->adc == 1) {
           newatt1 = adc[1].attenuation & 0x1F;
         }
-        if (mox && pa_enabled && !txband->disablePA) {
+        if (isTransmitting && pa_enabled && !txband->disablePA) {
           newatt1 = 0x1F;
         }
         buffer[C1] = 0x20 | newatt1;
@@ -2196,7 +2196,7 @@ static void ozy_send_buffer(unsigned char *buffer) {
       // This is possibly only relevant for Orion-II boards
       //
       buffer[C0] = 0x24;
-      if (mox) {
+      if (isTransmitting) {
         buffer[C1] |= 0x80; // ground RX2 on transmit, bit0-6 are Alex2 filters
       }
       if (adc[0].antenna == 5) { // XVTR
@@ -2470,8 +2470,8 @@ static void ozy_send_buffer(unsigned char *buffer) {
     break;
     }
   }
-  // set mox
-  if (mox) {
+  // set xmit
+  if (isTransmitting) {
     if (txmode == modeCWU || txmode == modeCWL) {
       //
       //    For "internal" CW, we should not set

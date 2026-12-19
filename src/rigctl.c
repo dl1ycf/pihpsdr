@@ -548,22 +548,22 @@ static gpointer rigctl_cw_thread(gpointer data) {
     }
     CAT_cw_is_active = 1;
     if (!radio_is_remote) { schedule_transmit_specific(); }
-    if (!mox) {
+    if (!isTransmitting) {
       // activate PTT
-      g_idle_add(ext_radio_set_mox, GINT_TO_POINTER(1));
+      g_idle_add(ext_radio_set_xmit, GINT_TO_POINTER(1));
       // have to wait until it is really there
       // Note that if out-of-band, we would wait
       // forever here, so allow at most 200 msec
       i = 200;
-      while (!mox && i-- > 0) { usleep(1000L); }
+      while (!isTransmitting && i-- > 0) { usleep(1000L); }
       // still no MOX? --> silently discard CW character and give up
-      if (!mox) {
+      if (!isTransmitting) {
         CAT_cw_is_active = 0;
         if (!radio_is_remote) { schedule_transmit_specific(); }
         continue;
       }
     }
-    // At this point, mox == 1 and CAT_cw_active == 1
+    // At this point, isTransmitting == 1 and CAT_cw_active == 1
     if (cw_key_hit) {
       //
       // CW transmission has been aborted, either due to manually
@@ -603,12 +603,12 @@ static gpointer rigctl_cw_thread(gpointer data) {
       // Morse key, then continue transmitting.
       //
       if (!cw_key_hit && !hpsdr_ptt) {
-        g_timeout_add(50, ext_radio_set_mox, GINT_TO_POINTER(0));
+        g_timeout_add(50, ext_radio_set_xmit, GINT_TO_POINTER(0));
         // wait up to 500 msec for MOX having gone
         // otherwise there might be a race condition when sending
         // the next character really soon
         i = 10;
-        while (mox && (i--) > 0) { usleep(50000L); }
+        while (isTransmitting && (i--) > 0) { usleep(50000L); }
         buffered_speed = 0;
       }
     }
@@ -766,7 +766,7 @@ static gboolean autoreport_handler(gpointer data) {
     }
   }
   if (client->auto_reporting > 2) {
-    int state = mox;
+    int state = isTransmitting;
     if (state != client->last_ptt) {
       char reply[256];
       snprintf(reply,  sizeof(reply), state ? "TX;" : "RX;");
@@ -810,7 +810,7 @@ static gboolean andromeda_handler(gpointer data) {
       //
       switch (led) {
       case 1:
-        new = mox;
+        new = isTransmitting;
         break;
       case 2:
         // ATU has TUNE solution
@@ -856,7 +856,7 @@ static gboolean andromeda_handler(gpointer data) {
       //
       switch (led) {
       case 1:
-        new = mox;
+        new = isTransmitting;
         break;
       case 2:
         new = transmitter != NULL ? transmitter->tune : 0;
@@ -1974,14 +1974,14 @@ static gboolean parse_extended_cmd (const char *command, CLIENT *client) {
       //NOTE      x=1: MOX on, x=0: off.
       //ENDDEF
       if (command[4] == ';') {
-        snprintf(reply,  sizeof(reply), "ZZTX%d;", mox);
+        snprintf(reply,  sizeof(reply), "ZZTX%d;", isTransmitting);
         send_resp(client->fd, reply) ;
       } else if (command[5] == ';') {
         int new = atoi(&command[4]);
         if (new) {
-          radio_set_mox(1);
+          radio_set_xmit(1);
         } else {
-          g_timeout_add(ptt_delay, ext_radio_set_mox, GINT_TO_POINTER(0));
+          g_timeout_add(ptt_delay, ext_radio_set_xmit, GINT_TO_POINTER(0));
         }
       }
       break;
@@ -2068,7 +2068,7 @@ static gboolean parse_extended_cmd (const char *command, CLIENT *client) {
         if (vfo[VFO_B].ctun) {
           status = status | 0x20;
         }
-        if (mox) {
+        if (isTransmitting) {
           status = status | 0x40;
         }
         if (transmitter != NULL && transmitter->tune) {
@@ -2839,7 +2839,7 @@ static int parse_cmd(gpointer data) {
       snprintf(reply,  sizeof(reply), "IF%011lld%04d%+06lld%d%d%d%02d%d%d%d%d%d%d%02d%d;",
                vfo[VFO_A].ctun ? vfo[VFO_A].ctun_frequency : vfo[VFO_A].frequency,
                vfo[VFO_A].step, vfo[VFO_A].rit, vfo[VFO_A].rit_enabled, tx_xit_en,
-               0, 0, mox, mode, 0, 0, split, tx_ctcss_en ? 2 : 0, tx_ctcss, 0);
+               0, 0, isTransmitting, mode, 0, 0, split, tx_ctcss_en ? 2 : 0, tx_ctcss, 0);
       send_resp(client->fd, reply);
     }
     break;
@@ -3370,7 +3370,7 @@ static int parse_cmd(gpointer data) {
       //SET       RX;
       //ENDDEF
       if (command[2] == ';') {
-        g_timeout_add(ptt_delay, ext_radio_set_mox, GINT_TO_POINTER(0));
+        g_timeout_add(ptt_delay, ext_radio_set_xmit, GINT_TO_POINTER(0));
       }
       break;
     default:
@@ -3783,7 +3783,7 @@ static int parse_cmd(gpointer data) {
       //ENDDEF
       // set transceiver to TX mode
       if (command[2] == ';') {
-        radio_set_mox(1);
+        radio_set_xmit(1);
       }
       break;
     case 'Y': //TY
@@ -4105,7 +4105,7 @@ static gpointer ptt_server(gpointer data) {
       pttin = new;
       schedule_action(PTT, pttin ? PRESSED : RELEASED, 0);
     }
-    new = mox;
+    new = isTransmitting;
     //
     // Set RTS to the transmitting state (if changed)
     //

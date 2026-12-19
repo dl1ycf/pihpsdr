@@ -92,7 +92,7 @@
  *
  * Here is a list of function calls with such "delayed" state changes:
  *
- * radio_set_mox()          --> tci_radio_clear_mox(), tci_cmd_trx()
+ * radio_set_xmit()         --> tci_radio_clear_mox(), tci_cmd_trx()
  * radio_set_tune()         --> tci_cmd_tune()
  * vfo_id_set_frequency()   --> tci_set_dds(), tci_set_vfo()
  * vfo_id_mode_changed()    --> tci_cmd_modulation()
@@ -608,7 +608,7 @@ static void tci_send_dds (CLIENT *client, int v) {
 }
 
 static void tci_send_mox (CLIENT *client) {
-  if (mox) {
+  if (isTransmitting) {
     tci_send_text (client, "trx:0,true;");
     client->last_mox = 1;
   } else {
@@ -747,7 +747,7 @@ static void tci_send_tx_sensors (CLIENT *client) {
   if (client == NULL || transmitter == NULL) {
     return;
   }
-  if (!mox || transmitter->fwd <= 0.01) {
+  if (!isTransmitting || transmitter->fwd <= 0.01) {
     return;
   }
   mic = transmitter->micpeak;
@@ -1272,11 +1272,11 @@ static int tci_radio_clear_mox(gpointer data) {
   client->tx_audio_enabled = 0;
   client->last_trx = 0;
   client->tci_clearmox_timer = 0;
-  radio_set_mox(0);  // effect DELAYED in pihpsdr client
+  radio_set_xmit(0);  // effect DELAYED in pihpsdr client
   if (radio_is_remote) {
     // wait up to 500 msec for the state change to become effective
     for (int i = 0; i < 50; i++) {
-      if (mox == 0) { break; }
+      if (!isTransmitting) { break; }
       g_main_context_iteration(NULL, 0);
       usleep(10000);
    }
@@ -1288,7 +1288,7 @@ static int tci_radio_clear_mox(gpointer data) {
   // A binary frame may be "in the process" when tx_audio_enabled goes to zero,
   // and processing might not be complete until we reset the ring buffer.
   // So let's cross fingers and disable tx_audio_enabled as the first, and
-  // reset the ring buffer as the last statement here (radio_set_mox() takes
+  // reset the ring buffer as the last statement here (radio_set_xmit() takes
   // about 20 msec, so probably no reason to worry).
   //
   tci_audio_tx_reset();
@@ -1344,11 +1344,11 @@ static void tci_cmd_trx (CLIENT *client, const TCI_CMD *cmd) {
           tci_send_text (client, "audio_start:0;");
         }
         client->last_trx = 1;
-        radio_set_mox(1);  // effect DELAYED in pihpsdr client
+        radio_set_xmit(1);  // effect DELAYED in pihpsdr client
         if (radio_is_remote) {
           // wait up to 500 msec for the state change to become effective
           for (int i = 0; i < 50; i++) {
-            if (mox == 1) { break; }
+            if (isTransmitting) { break; }
             g_main_context_iteration(NULL, 0);
             usleep(10000);
          }
@@ -2189,7 +2189,7 @@ static void tci_cmd_stop (CLIENT *client, const TCI_CMD *cmd) {
         g_source_remove(client->tci_clearmox_timer);
         client->tci_clearmox_timer = 0;
       }
-      radio_set_mox(0);
+      radio_set_xmit(0);
       client->last_trx = 0;
     }
   }
@@ -2324,7 +2324,7 @@ static gboolean tci_reporter (gpointer data) {
     if (sp != client->last_split) {
       tci_send_split (client);
     }
-    if (mox != client->last_mox) {
+    if (isTransmitting != client->last_mox) {
       tci_send_mox (client);
     }
   }
@@ -2766,7 +2766,7 @@ static int tci_lws_callback (struct lws *wsi, enum lws_callback_reasons reason,
         client->tci_clearmox_timer = 0;
       }
       if (client->last_trx) {
-        g_idle_add(ext_radio_set_mox, GINT_TO_POINTER(0));
+        g_idle_add(ext_radio_set_xmit, GINT_TO_POINTER(0));
         client->last_trx = 0;
       }
       client->tx_owner = 0;

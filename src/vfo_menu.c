@@ -136,7 +136,7 @@ static void vfo_cb(GtkComboBox *widget, gpointer data) {
 }
 
 static void duplex_cb(GtkWidget *widget, gpointer data) {
-  if (mox) {
+  if (isTransmitting) {
     //
     // While transmitting, ignore checkbox
     //

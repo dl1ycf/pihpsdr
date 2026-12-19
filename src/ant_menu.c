@@ -95,7 +95,7 @@ static void adc_antenna_cb(GtkComboBox *widget, gpointer data) {
 
 static void dac_antenna_cb(GtkComboBox *widget, gpointer data) {
   if (transmitter == NULL) { return; }
-  if (mox) {
+  if (isTransmitting) {
     //
     // Suppress TX antenna changes while transmitting
     // or if there is no transceiver

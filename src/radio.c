@@ -244,7 +244,7 @@ unsigned int ADC0 = 0;
 
 int ptt = 0;
 int ptt_delay = 0;
-int mox = 0;
+int isTransmitting = 0;
 int have_rx_gain = 0;                  // RF frontend has RF gain steps
 int have_rx_att = 0;                   // RF frontend has step attenuator
 int have_alex_att = 0;                 // RF frontend has ALEX (switched) attenuator
@@ -417,10 +417,10 @@ gboolean radio_keypress_cb(GtkWidget *widget, GdkEventKey *event, gpointer data)
     tts_atten();
     break;
   case GDK_KEY_space:
-    if (mox) {
-      g_timeout_add(ptt_delay, ext_radio_set_mox, GINT_TO_POINTER(0));
+    if (isTransmitting) {
+      g_timeout_add(ptt_delay, ext_radio_set_xmit, GINT_TO_POINTER(0));
     } else {
-      radio_set_mox(1);
+      radio_set_xmit(1);
     }
     break;
   case  GDK_KEY_d:
@@ -729,7 +729,7 @@ void radio_reconfigure(void) {
       rx->width = my_width / receivers;
       rx_update_width(rx);
       rx_reconfigure(rx, rx_height);
-      if (!mox || duplex) {
+      if (!isTransmitting || duplex) {
         gtk_fixed_move(GTK_FIXED(fixed), rx->panel, x, y);
       }
       g_mutex_unlock(&rx->display_mutex);
@@ -745,7 +745,7 @@ void radio_reconfigure(void) {
       rx->width = my_width;
       rx_update_width(rx);
       rx_reconfigure(rx, rx_height / receivers);
-      if (!mox || duplex) {
+      if (!isTransmitting || duplex) {
         gtk_fixed_move(GTK_FIXED(fixed), rx->panel, 0, y);
       }
       g_mutex_unlock(&rx->display_mutex);
@@ -769,7 +769,7 @@ void radio_reconfigure(void) {
   }
   if (transmitter != NULL && !duplex) {
     tx_reconfigure(transmitter, my_width, my_width, rx_height);
-    if (mox) {
+    if (isTransmitting) {
       gtk_fixed_move(GTK_FIXED(fixed), transmitter->panel, 0, VFO_HEIGHT);
     }
   }
@@ -790,7 +790,7 @@ static gboolean hideall_cb  (GtkWidget *widget, GdkEventButton *event, gpointer 
   //
   // radio_reconfigure must not be called during TX
   //
-  if (mox) {
+  if (isTransmitting) {
     if (!duplex) { return TRUE; }
   }
   if (hide_status == 0) {
@@ -2053,14 +2053,14 @@ void radio_set_ptt_delay(int delay) {
   profiles_copy_rxtxprofile(txmode);
 }
 
-int radio_client_set_mox(gpointer data) {
+int radio_client_set_xmit(gpointer data) {
   int state = GPOINTER_TO_INT(data);
   if (transmitter != NULL) {
-    if (mox !=state) {
+    if (state != isTransmitting) {
       rxtx(state);
     }
     vox_cancel();  // remove time-out
-    mox = state;
+    isTransmitting = state;
     transmitter->tune = 0;
     g_idle_add(ext_vfo_update, NULL);
   }
@@ -2086,13 +2086,13 @@ int radio_client_set_tune(gpointer data) {
   if (transmitter != NULL) {
     if (state != transmitter->tune) {
       vox_cancel();
-      if (mox) {
+      if (isTransmitting) {
         rxtx(0);
-        mox = 0;
+        isTransmitting = 0;
       }
       rxtx(state);
       transmitter->tune = state;
-      mox = state;
+      isTransmitting = state;
     }
     g_idle_add(ext_vfo_update, NULL);
   }
@@ -2131,7 +2131,7 @@ void radio_set_pan(int id, int value) {
   }
 }
 
-void radio_set_mox(int state) {
+void radio_set_xmit(int state) {
   if (radio_is_remote) {
     send_mox(cl_sock_tcp, state);
     return;
@@ -2162,10 +2162,10 @@ void radio_set_mox(int state) {
   // then switch from VOX to MOX mode but no RX/TX
   // transition is necessary.
   //
-  if (mox != state) {
+  if (state != isTransmitting) {
     rxtx(state);
   }
-  mox  = state;
+  isTransmitting  = state;
   //vox  = 0;
   schedule_high_priority();
   schedule_receive_specific();
@@ -2933,7 +2933,7 @@ void radio_set_drive(double value) {
     // The TX gain is set on next RX/TX transition in
     // soapy_protocol_rxtx()
     //
-    if (mox) {
+    if (isTransmitting) {
       soapy_protocol_set_tx_gain(transmitter->drive);
     }
 #endif
@@ -3723,7 +3723,7 @@ int radio_server_protocol_stop(gpointer data) {
 
 void radio_protocol_stop(void) {
   if (!radio_protocol_running) { return; }
-  radio_set_mox(0);
+  radio_set_xmit(0);
   usleep(100000);
   switch (protocol) {
   case ORIGINAL_PROTOCOL:

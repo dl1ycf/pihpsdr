@@ -1460,7 +1460,7 @@ gpointer client_sidetone_thread(gpointer arg) {
   clock_gettime(CLOCK_MONOTONIC, &ts);
   for (;;) {
     int txmode = vfo_get_tx_mode();
-    if (mox && (txmode == modeCWL || txmode == modeCWU)) {
+    if (isTransmitting && (txmode == modeCWL || txmode == modeCWU)) {
       // ship out 96 audio samples, possibly with side tone
       for (int i = 0; i < 96; i++) {
         double sample;
@@ -1584,7 +1584,7 @@ static void tx_full_buffer(TRANSMITTER *tx) {
     Spectrum0(1, tx->id, 0, 0, tx->iq_output_buffer);
     g_mutex_unlock(&tx->display_mutex);
   }
-  if (mox) {
+  if (isTransmitting) {
     double gain = 1.0;
     double ggain;
     if (tx->do_scale) {
@@ -1827,7 +1827,7 @@ void tx_add_mic_sample(TRANSMITTER *tx, double mic_sample) {
   if (vox_enabled) {
     if (amplitude >= vox_threshold) {
       if (!vox_triggered) {
-        g_idle_add(ext_radio_set_mox, GINT_TO_POINTER(1));
+        g_idle_add(ext_radio_set_xmit, GINT_TO_POINTER(1));
         vox_triggered = 1;
       }
       //
@@ -1844,7 +1844,7 @@ void tx_add_mic_sample(TRANSMITTER *tx, double mic_sample) {
     } else if (vox_count > 0) {
       vox_count--;
       if (vox_count == 0) {
-        g_idle_add(ext_radio_set_mox, GINT_TO_POINTER(0));
+        g_idle_add(ext_radio_set_xmit, GINT_TO_POINTER(0));
         vox_triggered = 0;
       }
     }
@@ -1869,7 +1869,7 @@ void tx_add_mic_sample(TRANSMITTER *tx, double mic_sample) {
   if (protocol == ORIGINAL_PROTOCOL) {
     tx->p1stone[tx->samples] = 0.0;
   }
-  int xmit = mox;
+  int xmit = isTransmitting;
   int can_tx_audio = xmit && !duplex;
   int did_tx_audio = 0;
   double tx_audio_sample = 0.0;
@@ -1984,7 +1984,7 @@ void tx_add_ps_iq_samples(const TRANSMITTER *tx, double i_sample_tx, double q_sa
   tx_feedback->samples = tx_feedback->samples + 1;
   rx_feedback->samples = rx_feedback->samples + 1;
   if (rx_feedback->samples >= rx_feedback->buffer_size) {
-    if (mox) {
+    if (isTransmitting) {
       int txmode = vfo_get_tx_mode();
       int cwmode = (txmode == modeCWL || txmode == modeCWU) && !tx->tune && !tx->twotone && !tx->txnoise;
 #if 0
@@ -2347,7 +2347,7 @@ void tx_ps_onoff(TRANSMITTER *tx, int state) {
     // see above. Ensure some feedback samples still flow into
     // pscc after resetting.
     tx_ps_reset(tx);
-    if (mox) {
+    if (isTransmitting) {
       usleep(100000);
     } else {
       RECEIVER *rx_feedback = receiver[PS_RX_FEEDBACK];
@@ -2786,8 +2786,8 @@ void tx_set_signal(TRANSMITTER *tx, int tune, int txnoise, int twotone) {
   // Execute MOX
   //
   if (twotone || txnoise || tune) {
-    g_idle_add(ext_radio_set_mox, GINT_TO_POINTER(1));
+    g_idle_add(ext_radio_set_xmit, GINT_TO_POINTER(1));
   } else {
-    g_idle_add(ext_radio_set_mox, GINT_TO_POINTER(0));
+    g_idle_add(ext_radio_set_xmit, GINT_TO_POINTER(0));
   }
 }

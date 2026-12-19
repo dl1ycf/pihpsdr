@@ -699,7 +699,7 @@ int process_action(gpointer data) {
           // TX: start transmitting
           // RX: start recording (CAPTURE) or replaying (REPLAY)
           //
-          if (mox) {
+          if (isTransmitting) {
             radio_start_xmit_captured_data();  // adjust Mic gain etc.
             capture_replay_pointer = 0;
             capture_state = CAP_XMIT;
@@ -850,7 +850,7 @@ int process_action(gpointer data) {
     }
     break;
   case DUPLEX:
-    if (transmitter != NULL && !mox && a->mode == PRESSED) {
+    if (transmitter != NULL && !isTransmitting && a->mode == PRESSED) {
       radio_set_duplex(NOT(duplex));
     }
     break;
@@ -1085,10 +1085,10 @@ int process_action(gpointer data) {
     if (a->mode == PRESSED) {
       // TODO: this involves a race condition if another "toggle mox" command
       //       arrives while the ptt_delay is waiting
-      if (mox) {
-        g_timeout_add(ptt_delay, ext_radio_set_mox, GINT_TO_POINTER(0));
+      if (isTransmitting) {
+        g_timeout_add(ptt_delay, ext_radio_set_xmit, GINT_TO_POINTER(0));
       } else {
-        radio_set_mox(1);
+        radio_set_xmit(1);
       }
     }
     break;
@@ -1322,9 +1322,9 @@ int process_action(gpointer data) {
     if (a->mode == PRESSED || a->mode == RELEASED) {
       int new = (a->mode == PRESSED);
       if (new) {
-        radio_set_mox(1);
+        radio_set_xmit(1);
       } else {
-        g_timeout_add(ptt_delay, ext_radio_set_mox, GINT_TO_POINTER(0));
+        g_timeout_add(ptt_delay, ext_radio_set_xmit, GINT_TO_POINTER(0));
       }
     }
     break;
@@ -1782,7 +1782,7 @@ int process_action(gpointer data) {
         send_mox(cl_sock_tcp, 1);
       } else {
         schedule_transmit_specific();
-        radio_set_mox(1);
+        radio_set_xmit(1);
       }
     } else if (a->mode == RELEASED) {
       MIDI_cw_is_active = 0;         // enable "CW handled in radio", if it was selected
@@ -1791,7 +1791,7 @@ int process_action(gpointer data) {
         send_mox(cl_sock_tcp, 0);
       } else {
         schedule_transmit_specific();
-        if (!hpsdr_ptt) { radio_set_mox(0); }
+        if (!hpsdr_ptt) { radio_set_xmit(0); }
       }
     }
     break;

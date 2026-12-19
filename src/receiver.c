@@ -1152,7 +1152,7 @@ static void rx_process_buffer(RECEIVER *rx) {
 #endif
   double unscale = 1.0 / scale;
   // Without DUPLEX; xmit will always be false.
-  int xmit = mox;
+  int xmit = isTransmitting;
 #if 0
   //
   // print the "punch" of the RX audio. This is experimental code

@@ -176,7 +176,7 @@ static void split_cb(GtkWidget *widget, gpointer data) {
 }
 
 static void duplex_cb(GtkWidget *widget, gpointer data) {
-  if (mox) {
+  if (isTransmitting) {
     //
     // While transmitting, ignore the click
     //
@@ -325,7 +325,7 @@ static void receivers_cb(GtkToggleButton *widget, gpointer data) {
   // reconfigure_radio requires that the RX panels are active
   // (segfault otherwise), therefore ignore this while TXing
   //
-  if (mox) {
+  if (isTransmitting) {
     gtk_combo_box_set_active(GTK_COMBO_BOX(widget), receivers - 1);
     return;
   }

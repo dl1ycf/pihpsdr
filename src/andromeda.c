@@ -223,10 +223,10 @@ int andromeda_execute_button(int v, int p) {
     case 47: // MOX
       if (v == 0) {
       } else {
-        if (mox) {
-          g_timeout_add(ptt_delay, ext_radio_set_mox, GINT_TO_POINTER(0));
+        if (isTransmitting) {
+          g_timeout_add(ptt_delay, ext_radio_set_xmit, GINT_TO_POINTER(0));
         } else {
-          radio_set_mox(1);
+          radio_set_xmit(1);
         }
       }
       break;

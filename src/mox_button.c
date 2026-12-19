@@ -54,10 +54,10 @@ static gboolean delete_cb(void) {
 // cppcheck-suppress constParameterCallback
 static gboolean mox_press_cb(GtkWidget *widget, GdkEventButton *event, gpointer data) {
   if (event->type != GDK_BUTTON_PRESS) { return TRUE; }
-  if (mox) {
-    g_timeout_add(ptt_delay, ext_radio_set_mox, GINT_TO_POINTER(0));
+  if (isTransmitting) {
+    g_timeout_add(ptt_delay, ext_radio_set_xmit, GINT_TO_POINTER(0));
   } else {
-    radio_set_mox(1);
+    radio_set_xmit(1);
   }
   return FALSE;
 }

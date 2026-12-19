@@ -1125,7 +1125,7 @@ static gpointer listen_thread(gpointer arg) {
     // the RX thread starts to send audio data. If we were TXing
     // when the client successfully connects, go RX.
     //
-    g_idle_add(ext_radio_set_mox, GINT_TO_POINTER(0));
+    g_idle_add(ext_radio_set_xmit, GINT_TO_POINTER(0));
     //
     // In order to be prepeared for varying screen dimensions,
     // we switch the display to "custom" geometry.
@@ -1168,7 +1168,7 @@ static gpointer listen_thread(gpointer arg) {
     //
     // If the connection breaks while transmitting, go RX
     //
-    g_idle_add(ext_radio_set_mox, GINT_TO_POINTER(0));
+    g_idle_add(ext_radio_set_xmit, GINT_TO_POINTER(0));
     //
     // Stop sending periodic data
     //
@@ -1467,7 +1467,7 @@ static int server_command(gpointer data) {
     // The client sends this to fire/remove MOX.
     // PTT delays have been taken care of at the client side.
     //
-    radio_set_mox(header->b1);
+    radio_set_xmit(header->b1);
     g_idle_add(ext_vfo_update, NULL);
     break;
   case CMD_TUNE:

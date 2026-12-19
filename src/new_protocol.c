@@ -301,7 +301,7 @@ void schedule_transmit_specific(void) {
 static void update_action_table(void) {
   ASSERT_SERVER();
   //
-  // Depending on the values of mox, duplex, puresignal, and diversity,
+  // Depending on the values of xmit, duplex, puresignal, and diversity,
   // determine the actions to be taken when a DDC packet arrives.
   // Here we must distinguish whether we have an "old" (use DDC0/1 for everything)
   // or "new" (use DDC0/1 pair for DIVERSITY/PURESIGNAL, DDC2/3 for RX) radio.
@@ -314,7 +314,7 @@ static void update_action_table(void) {
   static pthread_mutex_t action_mutex = PTHREAD_MUTEX_INITIALIZER;
   pthread_mutex_lock(&action_mutex);
   int flag = 0;
-  int xmit = mox | hpsdr_ptt; // store locally such that it cannot change while building the flag
+  int xmit = isTransmitting | hpsdr_ptt; // store locally such that it cannot change while building the flag
   //
   // newdev means: Use DDC2/3 for normal receive, otherwise (HERMES/HERMES2/G2E) use DDC0/1
   //
@@ -620,9 +620,9 @@ static void new_protocol_high_priority(void) {
   //
   // If piHPSDR is not (yet) transmitting, but a PTT signal came from the
   // radio, set HighPrio data accoring to the TX state as early as possible.
-  // To this end, mox is ORed with hpsdr_ptt.
+  // To this end, xmit is ORed with hpsdr_ptt.
   //
-  int xmit     = mox | hpsdr_ptt;
+  int xmit     = isTransmitting | hpsdr_ptt;
   int txvfo    = vfo_get_tx_vfo();    // VFO governing the TX frequency
   int rxvfo    = active_receiver->id; // id of the active receiver
   int othervfo = 1 - rxvfo;           // id of the "other" receiver (only valid if receivers > 1)
@@ -1396,7 +1396,7 @@ static void new_protocol_receive_specific(void) {
   int xmit;
   unsigned char receive_specific_buffer[1444];
   memset(receive_specific_buffer, 0, sizeof(receive_specific_buffer));
-  xmit = mox | hpsdr_ptt;
+  xmit = isTransmitting | hpsdr_ptt;
   receive_specific_buffer[0] = (rx_specific_sequence >> 24) & 0xFF;
   receive_specific_buffer[1] = (rx_specific_sequence >> 16) & 0xFF;
   receive_specific_buffer[2] = (rx_specific_sequence >>  8) & 0xFF;
@@ -2378,9 +2378,9 @@ static void process_high_priority(const unsigned char *buffer) {
     // TODO: what if hpsdr_ptt goes to zero while we
     //       are tuning or two-toning?
     if (hpsdr_ptt) {
-      g_idle_add(ext_radio_set_mox, GINT_TO_POINTER(1));
+      g_idle_add(ext_radio_set_xmit, GINT_TO_POINTER(1));
     } else {
-      g_timeout_add(ptt_delay, ext_radio_set_mox, GINT_TO_POINTER(0));
+      g_timeout_add(ptt_delay, ext_radio_set_xmit, GINT_TO_POINTER(0));
     }
   }
   if (enable_tx_inhibit) {
@@ -2391,7 +2391,7 @@ static void process_high_priority(const unsigned char *buffer) {
     }
     if (!TxInhibit && data == 0) {
       TxInhibit = 1;
-      g_idle_add(ext_radio_set_mox, GINT_TO_POINTER(0));
+      g_idle_add(ext_radio_set_xmit, GINT_TO_POINTER(0));
     }
     if (data == 1) { TxInhibit = 0; }
   } else {
@@ -2492,7 +2492,7 @@ void new_protocol_tx_audio_samples(double sample) {
 //
 void new_protocol_audio_samples(double left, double right) {
   ASSERT_SERVER();
-  if (mox && !duplex) { return; }
+  if (isTransmitting && !duplex) { return; }
   pthread_mutex_lock(&send_rxaudio_mutex);
   if (rxaudio_count < 0) {
     rxaudio_count++;
