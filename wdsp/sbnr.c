@@ -43,11 +43,29 @@ https://github.com/lucianodato/libspecbleach
 // Richard Samphire can be reached by email at :  mw0lge@grange-lane.co.uk					  //
 //============================================================================================//
 
-#define _CRT_SECURE_NO_WARNINGS
-
 #include <specbleach_adenoiser.h>
 
 #include "comm.h"
+
+typedef struct _sbnr
+{
+    int run;
+    int position;
+    double *in;
+    double *out;
+    float reduction_amount;
+    float smoothing_factor;
+    float whitening_factor;
+    int noise_scaling_type;
+    float noise_rescale;
+    float post_filter_threshold;
+    SpectralBleachHandle st;
+    int buffer_size;
+    int rate;
+
+    float* input;
+    float* output;
+} sbnr, *SBNR;
 
 void setSize_sbnr (SBNR a, int size)
 {
@@ -56,6 +74,11 @@ void setSize_sbnr (SBNR a, int size)
 	a->input = malloc0(size * sizeof(float));
 	a->output = malloc0(size * sizeof(float));
 	a->buffer_size = size;
+}
+
+int getRun_sbnr (SBNR a)
+{
+    return a->run;
 }
 
 void setBuffers_sbnr (SBNR a, double* in, double* out)
@@ -144,6 +167,7 @@ void destroy_sbnr (SBNR a)
 PORT
 void SetRXASBNRRun (int channel, int run)
 {
+    if (!unit_open (channel, 0)) return;
 	SBNR a = rxa[channel].sbnr.p;
 	if (a->run != run)
 	{
@@ -162,6 +186,7 @@ void SetRXASBNRRun (int channel, int run)
 PORT
 void SetRXASBNRreductionAmount (int channel, float amount)
 {
+    if (!unit_open (channel, 0)) return;
 	if (amount < 0 || amount > 20) return;
 
 	EnterCriticalSection (&ch[channel].csDSP);
@@ -176,6 +201,7 @@ void SetRXASBNRreductionAmount (int channel, float amount)
 PORT
 void SetRXASBNRsmoothingFactor (int channel, float factor)
 {
+    if (!unit_open (channel, 0)) return;
 	if (factor < 0 || factor > 100) return;
 
 	EnterCriticalSection (&ch[channel].csDSP);
@@ -190,6 +216,7 @@ void SetRXASBNRsmoothingFactor (int channel, float factor)
 PORT
 void SetRXASBNRwhiteningFactor (int channel, float factor)
 {
+    if (!unit_open (channel, 0)) return;
 	if (factor < 0 || factor > 100) return;
 
 	EnterCriticalSection (&ch[channel].csDSP);
@@ -205,6 +232,7 @@ void SetRXASBNRwhiteningFactor (int channel, float factor)
 PORT
 void SetRXASBNRnoiseRescale (int channel, float factor)
 {
+    if (!unit_open (channel, 0)) return;
 	if (factor < 0 || factor > 12) return;
 
 	EnterCriticalSection (&ch[channel].csDSP);
@@ -218,6 +246,7 @@ void SetRXASBNRnoiseRescale (int channel, float factor)
 PORT
 void SetRXASBNRpostFilterThreshold (int channel, float threshold)
 {
+    if (!unit_open (channel, 0)) return;
 	if (threshold < -10 || threshold > 10) return;
 
 	EnterCriticalSection (&ch[channel].csDSP);
@@ -233,6 +262,7 @@ void SetRXASBNRpostFilterThreshold (int channel, float threshold)
 PORT
 void SetRXASBNRnoiseScalingType(int channel, int noise_scaling_type)
 {
+    if (!unit_open (channel, 0)) return;
 	if (noise_scaling_type < 0 || noise_scaling_type > 2) return;
 
 	EnterCriticalSection(&ch[channel].csDSP);

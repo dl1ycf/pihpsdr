@@ -49,30 +49,13 @@ https://github.com/lucianodato/libspecbleach
 
 #include <specbleach_adenoiser.h>
 
-typedef struct _sbnr
-{
-	int run;
-		int position;
-		double *in;
-		double *out;
-		float reduction_amount;
-		float smoothing_factor;
-		float whitening_factor;
-		int noise_scaling_type;
-		float noise_rescale;
-		float post_filter_threshold;
-		SpectralBleachHandle st;
-		int buffer_size;
-		int rate;
-
-		float* input;
-		float* output;
-} sbnr, *SBNR;
+typedef struct _sbnr* SBNR;
 
 // define the public api of this module
 extern SBNR create_sbnr(int run, int position, int size, double *in, double *out, int rate);
 extern void destroy_sbnr(SBNR a);
 extern void setSize_sbnr(SBNR a, int size);
+extern int  getRun_sbnr(SBNR a);
 extern void setBuffers_sbnr(SBNR a, double *in, double *out);
 extern void xsbnr(SBNR a, int pos);
 extern void setSamplerate_sbnr(SBNR a, int rate);

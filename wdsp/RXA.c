@@ -951,7 +951,7 @@ void RXAbp1Set (int channel)
 		(RXAnrMode (rxa[channel].mode) &&
 		 (getRun_emnr (rxa[channel].emnr.p) ||
 		  run_nnrbypass                     ||
-          rxa[channel].sbnr.p->run          ||                                                               // NR4
+          getRun_sbnr (rxa[channel].sbnr.p) ||                                               // NR4
 		  getRun_anf (rxa[channel].anf.p)   ||
 		  getRun_anr (rxa[channel].anr.p))))	setRun_bandpass (a, 1);
 	else							setRun_bandpass (a, 0);

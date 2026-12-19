@@ -16,6 +16,7 @@ amsq.o \
 analyzer.o \
 anf.o \
 anr.o \
+anull.o \
 apfshadow.o \
 bandpass.o \
 calcc.o \
