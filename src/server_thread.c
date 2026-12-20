@@ -1162,13 +1162,20 @@ static gpointer listen_thread(gpointer arg) {
     cw_keyer_internal = 0;
     schedule_transmit_specific();
     server_loop();
+    //
+    // The client connection was closed or broke down.
+    // Restore old CW state. Then put the radio into some
+    // "safe" state, e.g. RXing with all Attenuators to max.
+    //
     cw_keyer_internal = old_cwi;
     keyer_update();  // possibly restart iambic keyer
     schedule_transmit_specific();
     //
-    // If the connection breaks while transmitting, go RX
+    // "safe state"
     //
     g_idle_add(ext_radio_set_xmit, GINT_TO_POINTER(0));
+    radio_set_adc_attenuation(0, 31);    // not stored by the band
+    radio_set_adc_attenuation(1, 31);    // not stored by the band
     //
     // Stop sending periodic data
     //
