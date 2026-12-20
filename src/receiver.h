@@ -59,6 +59,8 @@ typedef struct _receiver {
   int samples;
   int output_samples;
   double *iq_input_buffer;
+  double *div0_input_buffer;   // only in RX1, matches iq_input_buffer
+  double *div1_input_buffer;   // only in RX1, matches iq_input_buffer
   double *audio_output_buffer;
   float *pixel_samples;
   int display_panadapter;

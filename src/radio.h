@@ -250,8 +250,8 @@ extern int n_adc;
 //
 enum {
   DIV_MANUAL = 0,     // manual gain/phase only
-  DIV_WDSP_FLOOR,     // WDSP floor mode
-  DIV_WDSP_NNR,       // WDSP NNR mode
+  DIV_WDSP_FLOOR,     // WDSP floor mode (out-of-passband)
+  DIV_WDSP_NNR,       // WDSP NNR mode (in-passband)
   DIV_AUTO_SUM,       // co-phase the two antennas (maximum ratio combining)
   DIV_AUTO_NULL,      // minimise the correlated component (noise cancelling)
   DIV_AUTO_BEST       // use whichever antenna has the better SNR
