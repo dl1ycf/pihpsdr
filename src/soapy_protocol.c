@@ -665,7 +665,7 @@ void soapy_protocol_iq_samples(const double isample, const double qsample) {
   // So we convert HERE from CF64 to CF32 (double --> float) and then,
   // in the driver, this is converted to the native format.
   //
-  if (mox) {
+  if (isTransmitting) {
     //
     // The "iqswap" logic has now been removed  from transmitter.c
     // and moved here, because this is where it is also handled

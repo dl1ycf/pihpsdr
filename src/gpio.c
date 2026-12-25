@@ -177,7 +177,7 @@ void gpio_set_orion_options() {
   gpio_set_output(OUT_MIC_BIAS, NOT(orion_mic_bias_enabled));
   gpio_set_output(OUT_MIC_PTT, SET(orion_mic_ptt_enabled));
   gpio_set_output(OUT_MIC_BOOST, NOT(mic_boost));
-  if (mox) {
+  if (isTransmitting) {
     gpio_set_output(OUT_SPKR_MUTE, NOT(mute_spkr_xmit));
   } else {
     gpio_set_output(OUT_SPKR_MUTE, NOT(mute_spkr_amp));
