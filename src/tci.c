@@ -2406,7 +2406,7 @@ static int tci_init_client (int fd) {
       client->binary_rx_size    = 0;
       for (int i = 0; i < TCI_RX_AUDIO_MAX_RECEIVERS; i++) {
         client->rx_audio_enabled[i] = 0;
-        client->rx_last_nr[i] = 4;  // use NR4 initially
+        client->rx_last_nr[i] = 2;  // use NR2 initially
       }
       //
       // Set audio defaults
