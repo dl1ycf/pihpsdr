@@ -1372,7 +1372,6 @@ void rx_add_div_iq_samples(double i0, double q0, double i1, double q1) {
   // the div1 samples are delivered to RX2.
   //
   RECEIVER *rx1 = receiver[0];
-  double *in[2] = {rx1->div0_input_buffer, rx1->div1_input_buffer};
 
   if (rx1->txrxcount < rx1->txrxmax) {
     //
@@ -1385,21 +1384,32 @@ void rx_add_div_iq_samples(double i0, double q0, double i1, double q1) {
     rx1->txrxcount++;
   }
 
-  //
-  // If we are using the BM "auto diversity" mixer,
-  // feed the samples to that mixer such that it can analyze
-  // and update the rotation constants.
-  //
-  if (div_auto_running) {
-    diversity_auto_sample(i0, q0, i1, q1);
-  }
-
   rx1->div0_input_buffer[2 * rx1->samples    ] = i0;
   rx1->div0_input_buffer[2 * rx1->samples + 1] = q0;
   rx1->div1_input_buffer[2 * rx1->samples    ] = i1;
   rx1->div1_input_buffer[2 * rx1->samples + 1] = q1;
   rx1->samples = rx1->samples + 1;
   if (rx1->samples >= rx1->buffer_size) {
+    double *in[2] = {rx1->div0_input_buffer, rx1->div1_input_buffer};
+    double Iauto[2], Qauto[2];
+    switch (div_auto_mode) {
+    case DIV_MANUAL:
+      // do nothing
+      break;
+    case DIV_WDSP_FLOOR:
+    case DIV_WDSP_NNR:
+      // feed samples to WDSP "anull" instance, update rotations factors
+      xanullEXT(0, rx1->buffer_size, in);
+      GetEXTANULLWeights(0, Iauto, Qauto);
+      SetEXTDIVRotate(0, 2, Iauto, Qauto);
+      break;
+    case DIV_AUTO_SUM:
+    case DIV_AUTO_NULL:
+    case DIV_AUTO_BEST:
+      // feed samples to "auto div" instances, this takes care in the background of
+      // updating the rotation parameters
+      diversity_auto_sample(rx1->div0_input_buffer, rx1->div1_input_buffer, rx1->buffer_size);
+    }
     xdivEXT(0, rx1->buffer_size,  in, rx1->iq_input_buffer);
     rx_full_buffer(rx1);
     rx1->samples = 0;

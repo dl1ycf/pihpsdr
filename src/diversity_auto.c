@@ -751,7 +751,6 @@ static int             q_tail = 0;      // slot being processed
 static int             q_count = 0;     // slots waiting
 static float          *fill0 = NULL, *fill1 = NULL;
 static float          *work0 = NULL, *work1 = NULL;
-static int             fillptr = 0;
 
 //
 // Blocks the sample path had to throw away because the queue was full.
@@ -773,6 +772,7 @@ static int             fillptr = 0;
 //
 static int             q_pending_drop = 0;   // dropped since the last enqueue
 static int             q_gap[DIV_QUEUE];     // gap ahead of each queued slot
+static int             fillptr = 0;
 
 //
 // Requests from the GTK thread, as generation counters: the requester
@@ -3960,17 +3960,16 @@ static gpointer div_worker_thread(gpointer data) {
   return NULL;
 }
 
-void diversity_auto_sample(double i0, double q0, double i1, double q1) {
+void diversity_auto_sample(double *c0, double *c1, int bufsize) {
+  if (!div_auto_running || !fill0 || !fill1) { return; }
   //
-  // Called once per sample pair from rx_add_div_iq_samples(), on the
-  // protocol receive thread. Nothing but stores happens here.
+  // Deliver num sample (pairs) for both ADCs. This routine
+  // does nothing but putting this into a queue.
   //
-  // A transmit gap signalled since the last sample: the partly filled
-  // block holds samples from before it, so start the block again here, on
-  // the boundary, and mark the next block as following a gap.
+  // If there was a RX/TX/RX transition within this block, this is noted
   //
   static int gap_seen = 0;
-  const int gap_now = g_atomic_int_get(&gap_gen);
+  const int  gap_now = g_atomic_int_get(&gap_gen);
 
   if (gap_now != gap_seen) {
     gap_seen = gap_now;
@@ -3980,37 +3979,41 @@ void diversity_auto_sample(double i0, double q0, double i1, double q1) {
     g_mutex_unlock(&mbox_mutex);
   }
 
-  fill0[2 * fillptr    ] = (float)i0;
-  fill0[2 * fillptr + 1] = (float)q0;
-  fill1[2 * fillptr    ] = (float)i1;
-  fill1[2 * fillptr + 1] = (float)q1;
-  fillptr++;
+  for (int i = 0; i < bufsize; i++) {
+    fill0[2 * fillptr    ] = (float)(*c0++);
+    fill0[2 * fillptr + 1] = (float)(*c0++);
+    fill1[2 * fillptr    ] = (float)(*c1++);
+    fill1[2 * fillptr + 1] = (float)(*c1++);
+    fillptr++;
 
-  if (fillptr < nfft) { return; }
+    if (fillptr >= nfft) {
+      //
+      // Block is full, queue it
+      //
+      fillptr = 0;
+      g_mutex_lock(&mbox_mutex);
+      //
+      // One slot is always reserved for filling, so the most that can be
+      // waiting is DIV_QUEUE-1 and the head never collides with the tail.
+      //
+      if (q_count < DIV_QUEUE - 1) {
+        //
+        // This block is the first one after any gap, so it carries the count.
+        //
+        q_gap[q_head] = q_pending_drop;
+        q_pending_drop = 0;
+        q_count++;
+        q_head = (q_head + 1) % DIV_QUEUE;
+        g_cond_signal(&mbox_cond);
+      } else {
+        q_pending_drop++;
+      }
 
-  fillptr = 0;
-  g_mutex_lock(&mbox_mutex);
-
-  //
-  // One slot is always reserved for filling, so the most that can be
-  // waiting is DIV_QUEUE-1 and the head never collides with the tail.
-  //
-  if (q_count < DIV_QUEUE - 1) {
-    //
-    // This block is the first one after any gap, so it carries the count.
-    //
-    q_gap[q_head] = q_pending_drop;
-    q_pending_drop = 0;
-    q_count++;
-    q_head = (q_head + 1) % DIV_QUEUE;
-    g_cond_signal(&mbox_cond);
-  } else {
-    q_pending_drop++;
+      fill0 = qbuf0[q_head];
+      fill1 = qbuf1[q_head];
+      g_mutex_unlock(&mbox_mutex);
+    }
   }
-
-  fill0 = qbuf0[q_head];
-  fill1 = qbuf1[q_head];
-  g_mutex_unlock(&mbox_mutex);
 }
 
 //
@@ -4196,6 +4199,8 @@ void diversity_auto_stop(void) {
   // see the quit flag.
   //
   div_auto_running = 0;
+  fill0 = NULL;
+  fill1 = NULL;
   //
   // No engine, no level to hold: the output goes back to what the weight
   // alone gives. See div_norm_refresh().

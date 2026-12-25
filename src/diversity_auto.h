@@ -234,7 +234,7 @@ extern void diversity_auto_start(void);
 extern void diversity_auto_stop(void);
 extern void diversity_auto_restart(void);   // stop + start if it should be running
 extern void diversity_auto_reset(void);     // forget the accumulated statistics
-extern void diversity_auto_sample(double i0, double q0, double i1, double q1);
+extern void diversity_auto_sample(double *c0, double *c1, int buffer_size);
 extern void diversity_auto_gap(void);       // transmit gap in the sample stream
 //
 // The loop's settings, and what it is currently measuring, as plain data.
