@@ -1596,7 +1596,6 @@ static int server_command(gpointer data) {
       rx->nr2_post_factor        = command->nr2_post_factor;
       rx->nr2_post_rate          = command->nr2_post_rate;
       rx->nnr_model              = command->nnr_model;
-      rx->nr4_noise_scaling_type = command->nr4_noise_scaling_type;
       rx->nb_tau                 = from_double(command->nb_tau);
       rx->nb_hang                = from_double(command->nb_hang);
       rx->nb_advtime             = from_double(command->nb_advtime);
@@ -1604,11 +1603,6 @@ static int server_command(gpointer data) {
       rx->nr2_trained_threshold  = from_double(command->nr2_trained_threshold);
       rx->nr2_trained_t2         = from_double(command->nr2_trained_t2);
       rx->nnr_floor              = from_double(command->nnr_floor);
-      rx->nr4_reduction_amount   = from_double(command->nr4_reduction_amount);
-      rx->nr4_smoothing_factor   = from_double(command->nr4_smoothing_factor);
-      rx->nr4_whitening_factor   = from_double(command->nr4_whitening_factor);
-      rx->nr4_noise_rescale      = from_double(command->nr4_noise_rescale);
-      rx->nr4_post_threshold     = from_double(command->nr4_post_threshold);
       rx_set_noise(rx);
       //send_rx_data(remoteclient.sock_tcp, id);  // NOT NEEDED?
     }

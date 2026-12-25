@@ -531,7 +531,6 @@ void send_rx_data(int sock, int id) {
   data.nr2_post_factor         = rx->nr2_post_factor;
   data.nr2_post_rate           = rx->nr2_post_rate;
   data.nnr_model               = rx->nnr_model;
-  data.nr4_noise_scaling_type  = rx->nr4_noise_scaling_type;
   data.anf                     = rx->anf;
   data.snb                     = rx->snb;
   data.display_detector_mode   = rx->display_detector_mode;
@@ -578,11 +577,6 @@ void send_rx_data(int sock, int id) {
   data.nb_advtime              = to_double(rx->nb_advtime);
   data.nb_thresh               = to_double(rx->nb_thresh);
   data.nnr_floor               = to_double(rx->nnr_floor);
-  data.nr4_reduction_amount    = to_double(rx->nr4_reduction_amount);
-  data.nr4_smoothing_factor    = to_double(rx->nr4_smoothing_factor);
-  data.nr4_whitening_factor    = to_double(rx->nr4_whitening_factor);
-  data.nr4_noise_rescale       = to_double(rx->nr4_noise_rescale);
-  data.nr4_post_threshold      = to_double(rx->nr4_post_threshold);
   data.notch_min_width         = to_double(rx->notch_min_width);
   for (int i = 0; i < 3; i++) {
     data.multi_notch_enable[i] = rx->multi_notch_enable[i];
@@ -1023,7 +1017,6 @@ void send_noise(int s, const RECEIVER *rx) {
   command.nr2_post_factor           = rx->nr2_post_factor;
   command.nr2_post_rate             = rx->nr2_post_rate;
   command.nnr_model                 = rx->nnr_model;
-  command.nr4_noise_scaling_type    = rx->nr4_noise_scaling_type;
   command.anf_taps                  = to_16(rx->anf_taps);
   command.anf_delay                 = to_16(rx->anf_delay);
   command.anf_gain                  = to_double(rx->anf_gain);
@@ -1035,11 +1028,6 @@ void send_noise(int s, const RECEIVER *rx) {
   command.nr2_trained_threshold     = to_double(rx->nr2_trained_threshold);
   command.nr2_trained_t2            = to_double(rx->nr2_trained_t2);
   command.nnr_floor                 = to_double(rx->nnr_floor);
-  command.nr4_reduction_amount      = to_double(rx->nr4_reduction_amount);
-  command.nr4_smoothing_factor      = to_double(rx->nr4_smoothing_factor);
-  command.nr4_whitening_factor      = to_double(rx->nr4_whitening_factor);
-  command.nr4_noise_rescale         = to_double(rx->nr4_noise_rescale);
-  command.nr4_post_threshold        = to_double(rx->nr4_post_threshold);
   send_tcp(s, (char *)&command, sizeof(command));
 }
 

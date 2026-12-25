@@ -106,13 +106,12 @@ CPP_INCLUDE= $(WDSP_INCLUDE)
 
 ##############################################################################
 #
-# Add support for extended noise reduction, if requested. Note libspecbleach
+# Add support for extended noise reduction, if requested. Note divauto
 # needs linking with the single-precision version of fftw.
 #
 ##############################################################################
 
-WDSP_LIBS=wdsp/libwdsp.a libspecbleach/libspecbleach.a \
-	`$(PKG_CONFIG) --libs fftw3` `$(PKG_CONFIG) --libs fftw3f`
+WDSP_LIBS=wdsp/libwdsp.a `$(PKG_CONFIG) --libs fftw3` `$(PKG_CONFIG) --libs fftw3f`
 
 ##############################################################################
 #
@@ -662,7 +661,6 @@ src/waterfall.o
 $(PROGRAM):  $(OBJS) $(AUDIO_OBJS) $(USBOZY_OBJS) $(SOAPYSDR_OBJS) \
 		$(MIDI_OBJS) $(STEMLAB_OBJS) $(TTS_OBJS) $(TCI_OBJS)
 	$(COMPILE) -c -o src/version.o src/version.c
-	@+make -C libspecbleach
 	@+make -C wdsp
 	$(LINK) -o $(PROGRAM) $(OBJS) $(AUDIO_OBJS) $(USBOZY_OBJS) $(SOAPYSDR_OBJS) \
 		$(MIDI_OBJS) $(STEMLAB_OBJS) $(TTS_OBJS) $(TCI_OBJS) \
@@ -716,7 +714,6 @@ clean:
 	rm -f $(PROGRAM) hpsdrsim bootloader
 	rm -rf $(PROGRAM).app
 	yes | rm -rf LINUX/SoapySDR
-	@make -C libspecbleach clean
 	@make -C wdsp clean
 
 #############################################################################
@@ -800,7 +797,6 @@ DEPEND:
 .PHONY: app
 app:	$(OBJS) $(AUDIO_OBJS) $(USBOZY_OBJS)  $(SOAPYSDR_OBJS) $(TCI_OBJS) \
 		$(MIDI_OBJS) $(STEMLAB_OBJS) $(SERVER_OBJS) $(TTS_OBJS)
-	@+make -C libspecbleach
 	@+make -C wdsp
 	$(LINK) -headerpad_max_install_names -o $(PROGRAM) $(OBJS) $(AUDIO_OBJS) $(USBOZY_OBJS)  \
 		$(SOAPYSDR_OBJS) $(MIDI_OBJS) $(STEMLAB_OBJS) $(SERVER_OBJS) $(TTS_OBJS) \
@@ -893,14 +889,14 @@ src/discovery.o: src/saturnmain.h
 src/display_menu.o: src/client_server.h src/diversity_auto.h src/mode.h
 src/display_menu.o: src/receiver.h src/transmitter.h src/main.h
 src/display_menu.o: src/new_menu.h src/radio.h src/adc.h src/discovered.h
-src/diversity_auto.o: src/diversity_auto.h src/diversity_menu.h src/message.h
-src/diversity_auto.o: src/mode.h src/property.h src/radio.h src/adc.h
-src/diversity_auto.o: src/discovered.h src/receiver.h src/transmitter.h
-src/diversity_auto.o: src/rade_correlator.h src/vfo.h
+src/diversity_auto.o: src/client_server.h src/diversity_auto.h src/mode.h
+src/diversity_auto.o: src/receiver.h src/transmitter.h src/diversity_menu.h
+src/diversity_auto.o: src/message.h src/property.h src/radio.h src/adc.h
+src/diversity_auto.o: src/discovered.h src/rade_correlator.h src/vfo.h
 src/diversity_menu.o: src/client_server.h src/diversity_auto.h src/mode.h
 src/diversity_menu.o: src/receiver.h src/transmitter.h src/message.h
 src/diversity_menu.o: src/new_menu.h src/radio.h src/adc.h src/discovered.h
-src/diversity_menu.o: src/rade_correlator.h src/rx_panadapter.h src/vfo.h
+src/diversity_menu.o: src/rade_correlator.h src/vfo.h
 src/dxcluster.o: src/dxcluster.h src/dxcluster_db.h src/property.h
 src/dxcluster.o: src/message.h
 src/dxcluster_db.o: src/dxcluster_db.h src/dxcluster.h src/message.h
@@ -952,7 +948,7 @@ src/gpio.o: src/filter.h src/i2c.h src/iambic.h src/main.h src/message.h
 src/gpio.o: src/new_protocol.h src/MacOS.h src/buffer.h src/atomic.h
 src/gpio.o: src/property.h src/radio.h src/adc.h src/sliders.h src/toolbar.h
 src/gpio.o: src/vfo.h
-src/hpsdrsim.o: src/MacOS.h src/hpsdrsim.h
+src/hpsdrsim.o: src/MacOS.h src/hpsdrsim.h src/sintab.h
 src/i2c.o: src/actions.h src/band.h src/bandstack.h src/ext.h
 src/i2c.o: src/client_server.h src/diversity_auto.h src/mode.h src/receiver.h
 src/i2c.o: src/transmitter.h src/gpio.h src/i2c.h src/message.h src/radio.h
@@ -988,6 +984,10 @@ src/midi_menu.o: src/adc.h src/discovered.h src/receiver.h src/transmitter.h
 src/mode_menu.o: src/band.h src/bandstack.h src/filter.h src/mode.h
 src/mode_menu.o: src/new_menu.h src/radio.h src/adc.h src/discovered.h
 src/mode_menu.o: src/receiver.h src/transmitter.h src/vfo.h
+src/mox_button.o: src/actions.h src/ext.h src/client_server.h
+src/mox_button.o: src/diversity_auto.h src/mode.h src/receiver.h
+src/mox_button.o: src/transmitter.h src/main.h src/message.h src/radio.h
+src/mox_button.o: src/adc.h src/discovered.h
 src/new_discovery.o: src/discovered.h src/discovery.h src/message.h
 src/new_menu.o: src/about_menu.h src/actions.h src/agc_menu.h src/ant_menu.h
 src/new_menu.o: src/audio.h src/receiver.h src/transmitter.h src/band_menu.h
@@ -1075,13 +1075,14 @@ src/radio.o: src/audio.h src/receiver.h src/transmitter.h src/band.h
 src/radio.o: src/bandstack.h src/channel.h src/client_server.h
 src/radio.o: src/diversity_auto.h src/mode.h src/discovered.h src/dxcluster.h
 src/radio.o: src/ext.h src/filter.h src/g2panel.h src/gpio.h src/iambic.h
-src/radio.o: src/main.h src/meter.h src/message.h src/midi.h src/new_menu.h
-src/radio.o: src/new_protocol.h src/MacOS.h src/buffer.h src/atomic.h
-src/radio.o: src/old_protocol.h src/profiles.h src/property.h src/radio.h
-src/radio.o: src/rigctl.h src/rx_panadapter.h src/server_menu.h src/sliders.h
-src/radio.o: src/tci.h src/tci_audio.h src/test_menu.h src/theme.h
-src/radio.o: src/toolbar.h src/tts.h src/tx_panadapter.h src/saturnmain.h
-src/radio.o: src/soapy_protocol.h src/store.h src/vfo.h src/waterfall.h
+src/radio.o: src/main.h src/meter.h src/message.h src/midi.h src/mox_button.h
+src/radio.o: src/new_menu.h src/new_protocol.h src/MacOS.h src/buffer.h
+src/radio.o: src/atomic.h src/old_protocol.h src/profiles.h src/property.h
+src/radio.o: src/radio.h src/rigctl.h src/rx_panadapter.h src/server_menu.h
+src/radio.o: src/sliders.h src/tci.h src/tci_audio.h src/test_menu.h
+src/radio.o: src/theme.h src/toolbar.h src/tts.h src/tx_panadapter.h
+src/radio.o: src/saturnmain.h src/soapy_protocol.h src/store.h src/vfo.h
+src/radio.o: src/waterfall.h
 src/radio_menu.o: src/band.h src/bandstack.h src/client_server.h
 src/radio_menu.o: src/diversity_auto.h src/mode.h src/receiver.h
 src/radio_menu.o: src/transmitter.h src/discovered.h src/ext.h src/gpio.h
@@ -1130,8 +1131,9 @@ src/saturnregisters.o: src/saturndrivers.h src/saturnregisters.h
 src/saturnregisters.o: src/message.h
 src/screen_menu.o: src/appearance.h src/css.h src/ext.h src/client_server.h
 src/screen_menu.o: src/diversity_auto.h src/mode.h src/receiver.h
-src/screen_menu.o: src/transmitter.h src/main.h src/message.h src/new_menu.h
-src/screen_menu.o: src/radio.h src/adc.h src/discovered.h
+src/screen_menu.o: src/transmitter.h src/main.h src/message.h
+src/screen_menu.o: src/mox_button.h src/new_menu.h src/radio.h src/adc.h
+src/screen_menu.o: src/discovered.h
 src/server_menu.o: src/client_server.h src/diversity_auto.h src/mode.h
 src/server_menu.o: src/receiver.h src/transmitter.h src/main.h src/message.h
 src/server_menu.o: src/new_menu.h src/radio.h src/adc.h src/discovered.h
@@ -1181,7 +1183,8 @@ src/tci.o: src/discovery.h src/tci_audio.h src/audio.h src/band.h
 src/tci.o: src/bandstack.h src/filter.h src/agc.h src/sliders.h src/actions.h
 src/tci_audio.o: src/atomic.h src/message.h src/receiver.h src/tci_audio.h
 src/tci_audio.o: src/tci.h
-src/test_menu.o: src/actions.h src/message.h
+src/test_menu.o: src/actions.h src/message.h src/radio.h src/adc.h
+src/test_menu.o: src/discovered.h src/receiver.h src/transmitter.h
 src/theme.o: src/ext.h src/client_server.h src/diversity_auto.h src/mode.h
 src/theme.o: src/receiver.h src/transmitter.h src/theme.h
 src/theme_menu.o: src/appearance.h src/css.h src/ext.h src/client_server.h

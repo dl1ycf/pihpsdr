@@ -39,7 +39,6 @@ static RECEIVER *myrx;
 static GtkWidget *nb_container;
 static GtkWidget *nr2_container;
 static GtkWidget *nnr_container;
-static GtkWidget *nr4_container;
 static GtkWidget *anf_container;
 
 static void cleanup(void) {
@@ -104,11 +103,6 @@ static void snb_cb(GtkWidget *widget, gpointer data) {
 
 static void pos_cb(GtkWidget *widget, gpointer data) {
   myrx->nr_agc = gtk_combo_box_get_active (GTK_COMBO_BOX(widget));
-  rx_set_noise(myrx);
-}
-
-static void nr4_type_cb(GtkWidget *widget, gpointer data) {
-  myrx->nr4_noise_scaling_type = gtk_combo_box_get_active (GTK_COMBO_BOX(widget));
   rx_set_noise(myrx);
 }
 
@@ -227,41 +221,6 @@ static void nb_sel_changed(GtkWidget *widget, gpointer data) {
   }
 }
 
-static void nr4_sel_changed(GtkWidget *widget, gpointer data) {
-  // show or hide all controls for NR4 settings
-  if (gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(widget))) {
-    gtk_widget_show(nr4_container);
-    gtk_window_resize(GTK_WINDOW(dialog), 1, 1);
-  } else {
-    gtk_widget_hide(nr4_container);
-  }
-}
-
-static void nr4_reduction_cb(GtkWidget *widget, gpointer data) {
-  myrx->nr4_reduction_amount = gtk_spin_button_get_value(GTK_SPIN_BUTTON(widget));
-  rx_set_noise(myrx);
-}
-
-static void nr4_smoothing_cb(GtkWidget *widget, gpointer data) {
-  myrx->nr4_smoothing_factor = gtk_spin_button_get_value(GTK_SPIN_BUTTON(widget));
-  rx_set_noise(myrx);
-}
-
-static void nr4_whitening_cb(GtkWidget *widget, gpointer data) {
-  myrx->nr4_whitening_factor = gtk_spin_button_get_value(GTK_SPIN_BUTTON(widget));
-  rx_set_noise(myrx);
-}
-
-static void nr4_rescale_cb(GtkWidget *widget, gpointer data) {
-  myrx->nr4_noise_rescale = gtk_spin_button_get_value(GTK_SPIN_BUTTON(widget));
-  rx_set_noise(myrx);
-}
-
-static void nr4_threshold_cb(GtkWidget *widget, gpointer data) {
-  myrx->nr4_post_threshold = gtk_spin_button_get_value(GTK_SPIN_BUTTON(widget));
-  rx_set_noise(myrx);
-}
-
 void noise_menu(GtkWidget *parent) {
   dialog = gtk_dialog_new();
   gtk_window_set_transient_for(GTK_WINDOW(dialog), GTK_WINDOW(parent));
@@ -316,7 +275,6 @@ void noise_menu(GtkWidget *parent) {
   gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(btn), NULL, "NR");
   gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(btn), NULL, "NR2");
   gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(btn), NULL, "NNR");
-  gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(btn), NULL, "NR4");
   gtk_combo_box_set_active(GTK_COMBO_BOX(btn), myrx->nr);
   my_combo_attach(GTK_GRID(grid), btn, 15, 1, 5, 1);
   g_signal_connect(btn, "changed", G_CALLBACK(nr_cb), NULL);
@@ -353,27 +311,22 @@ void noise_menu(GtkWidget *parent) {
   //
   GtkWidget *nb_sel = gtk_radio_button_new_with_label_from_widget(NULL, "NB Settings");
   gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(nb_sel), 1);
-  gtk_grid_attach(GTK_GRID(grid), nb_sel, 0, 4, 4, 1);
+  gtk_grid_attach(GTK_GRID(grid), nb_sel, 0, 4, 5, 1);
   g_signal_connect(nb_sel, "toggled", G_CALLBACK(nb_sel_changed), NULL);
   //
   btn = gtk_radio_button_new_with_label_from_widget(GTK_RADIO_BUTTON(nb_sel), "NR2 Settings");
   gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(btn), 0);
-  gtk_grid_attach(GTK_GRID(grid), btn, 4, 4, 4, 1);
+  gtk_grid_attach(GTK_GRID(grid), btn, 5, 4, 5, 1);
   g_signal_connect(btn, "toggled", G_CALLBACK(nr2_sel_changed), NULL);
   //
   btn = gtk_radio_button_new_with_label_from_widget(GTK_RADIO_BUTTON(nb_sel), "NNR Settings");
   gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(btn), 0);
-  gtk_grid_attach(GTK_GRID(grid), btn, 8, 4, 4, 1);
+  gtk_grid_attach(GTK_GRID(grid), btn, 10, 4, 5, 1);
   g_signal_connect(btn, "toggled", G_CALLBACK(nnr_sel_changed), NULL);
-  //
-  btn = gtk_radio_button_new_with_label_from_widget(GTK_RADIO_BUTTON(nb_sel), "NR4 Settings");
-  gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(btn), 0);
-  gtk_grid_attach(GTK_GRID(grid), btn, 12, 4, 4, 1);
-  g_signal_connect(btn, "toggled", G_CALLBACK(nr4_sel_changed), NULL);
   //
   btn = gtk_radio_button_new_with_label_from_widget(GTK_RADIO_BUTTON(nb_sel), "ANF Settings");
   gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(btn), 0);
-  gtk_grid_attach(GTK_GRID(grid), btn, 16, 4, 4, 1);
+  gtk_grid_attach(GTK_GRID(grid), btn, 15, 4, 5, 1);
   g_signal_connect(btn, "toggled", G_CALLBACK(anf_sel_changed), NULL);
   //
   // Hiding/Showing ComboBoxes optimized for Touch-Screens does not
@@ -563,75 +516,7 @@ void noise_menu(GtkWidget *parent) {
   gtk_spin_button_set_value (GTK_SPIN_BUTTON(btn), myrx->nnr_floor);
   gtk_grid_attach(GTK_GRID(nnr_grid), btn, 3, 0, 1, 1);
   g_signal_connect(G_OBJECT(btn), "changed", G_CALLBACK(nnr_floor_cb), NULL);
-  //
   gtk_container_add(GTK_CONTAINER(nnr_container), nnr_grid);
-  //
-  // NR4 container at columns 0:4 and rows 5:7
-  //
-  nr4_container = gtk_fixed_new();
-  gtk_grid_attach(GTK_GRID(grid), nr4_container, 0, 5, 20, 3);
-  GtkWidget *nr4_grid = gtk_grid_new();
-  gtk_grid_set_column_homogeneous(GTK_GRID(nr4_grid), TRUE);
-  gtk_grid_set_row_homogeneous(GTK_GRID(nr4_grid), FALSE);
-  gtk_grid_set_column_spacing (GTK_GRID(nr4_grid), 5);
-  gtk_grid_set_row_spacing (GTK_GRID(nr4_grid), 5);
-  //
-  lbl = gtk_label_new("Reduction");
-  gtk_widget_set_name(lbl, "boldlabel");
-  gtk_widget_set_halign(lbl, GTK_ALIGN_END);
-  gtk_grid_attach(GTK_GRID(nr4_grid), lbl, 0, 0, 1, 1);
-  btn = gtk_spin_button_new_with_range(0.0, 20.0, 1.0);
-  gtk_spin_button_set_value (GTK_SPIN_BUTTON(btn), myrx->nr4_reduction_amount);
-  gtk_grid_attach(GTK_GRID(nr4_grid), btn, 1, 0, 1, 1);
-  g_signal_connect(G_OBJECT(btn), "changed", G_CALLBACK(nr4_reduction_cb), NULL);
-  //
-  lbl = gtk_label_new("Smoothing");
-  gtk_widget_set_name(lbl, "boldlabel");
-  gtk_widget_set_halign(lbl, GTK_ALIGN_END);
-  gtk_grid_attach(GTK_GRID(nr4_grid), lbl, 2, 0, 1, 1);
-  btn = gtk_spin_button_new_with_range(0.0, 100.0, 1.0);
-  gtk_spin_button_set_value (GTK_SPIN_BUTTON(btn), myrx->nr4_smoothing_factor);
-  gtk_grid_attach(GTK_GRID(nr4_grid), btn, 3, 0, 1, 1);
-  g_signal_connect(G_OBJECT(btn), "changed", G_CALLBACK(nr4_smoothing_cb), NULL);
-  //
-  lbl = gtk_label_new("Whitening");
-  gtk_widget_set_name(lbl, "boldlabel");
-  gtk_widget_set_halign(lbl, GTK_ALIGN_END);
-  gtk_grid_attach(GTK_GRID(nr4_grid), lbl, 0, 1, 1, 1);
-  btn = gtk_spin_button_new_with_range(0.0, 100.0, 1.0);
-  gtk_spin_button_set_value (GTK_SPIN_BUTTON(btn), myrx->nr4_whitening_factor);
-  gtk_grid_attach(GTK_GRID(nr4_grid), btn, 1, 1, 1, 1);
-  g_signal_connect(G_OBJECT(btn), "changed", G_CALLBACK(nr4_whitening_cb), NULL);
-  //
-  lbl = gtk_label_new("Rescale");
-  gtk_widget_set_name(lbl, "boldlabel");
-  gtk_widget_set_halign(lbl, GTK_ALIGN_END);
-  gtk_grid_attach(GTK_GRID(nr4_grid), lbl, 2, 1, 1, 1);
-  btn = gtk_spin_button_new_with_range(0.0, 12.0, 0.1);
-  gtk_spin_button_set_value (GTK_SPIN_BUTTON(btn), myrx->nr4_noise_rescale);
-  gtk_grid_attach(GTK_GRID(nr4_grid), btn, 3, 1, 1, 1);
-  g_signal_connect(G_OBJECT(btn), "changed", G_CALLBACK(nr4_rescale_cb), NULL);
-  //
-  lbl = gtk_label_new("Scaling type");
-  gtk_widget_set_name(lbl, "boldlabel");
-  gtk_widget_set_halign(lbl, GTK_ALIGN_END);
-  gtk_grid_attach(GTK_GRID(nr4_grid), lbl, 0, 2, 1, 1);
-  btn = gtk_combo_box_text_new();
-  gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(btn), NULL, "Default");
-  gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(btn), NULL, "CriticalBands");
-  gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(btn), NULL, "Masked");
-  gtk_combo_box_set_active(GTK_COMBO_BOX(btn), myrx->nr4_noise_scaling_type);
-  my_combo_attach(GTK_GRID(nr4_grid), btn, 1, 2, 1, 1);
-  g_signal_connect(btn, "changed", G_CALLBACK(nr4_type_cb), NULL);
-  lbl = gtk_label_new("Post Thresh");
-  gtk_widget_set_name(lbl, "boldlabel");
-  gtk_widget_set_halign(lbl, GTK_ALIGN_END);
-  gtk_grid_attach(GTK_GRID(nr4_grid), lbl, 2, 2, 1, 1);
-  btn = gtk_spin_button_new_with_range(-10.0, 10.0, 0.1);
-  gtk_spin_button_set_value (GTK_SPIN_BUTTON(btn), myrx->nr4_post_threshold);
-  gtk_grid_attach(GTK_GRID(nr4_grid), btn, 3, 2, 1, 1);
-  g_signal_connect(G_OBJECT(btn), "changed", G_CALLBACK(nr4_threshold_cb), NULL);
-  gtk_container_add(GTK_CONTAINER(nr4_container), nr4_grid);
   //
   // ANF container at columns 0:4 and rows 5:7
   //
@@ -691,11 +576,9 @@ void noise_menu(GtkWidget *parent) {
   gtk_widget_set_size_request(nb_grid, width, -1);
   gtk_widget_set_size_request(nr2_grid, width, -1);
   gtk_widget_set_size_request(nnr_grid, width, -1);
-  gtk_widget_set_size_request(nr4_grid, width, -1);
   gtk_widget_set_size_request(anf_grid, width, -1);
   gtk_widget_hide(nr2_container);
   gtk_widget_hide(nnr_container);
-  gtk_widget_hide(nr4_container);
   gtk_widget_hide(anf_container);
   gtk_window_resize(GTK_WINDOW(dialog), 1, 1);
 }

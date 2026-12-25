@@ -1170,7 +1170,7 @@ int process_action(gpointer data) {
   case NR:
     if (a->mode == PRESSED) {
       active_receiver->nr++;
-      if (active_receiver->nr > 4) { active_receiver->nr = 0; }
+      if (active_receiver->nr > 3) { active_receiver->nr = 0; }
       rx_set_noise(active_receiver);
     }
     break;

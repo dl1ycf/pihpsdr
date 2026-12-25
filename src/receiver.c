@@ -351,12 +351,6 @@ void rx_save_state(const RECEIVER *rx) {
     SetPropF1("receiver.%d.nb_thresh", rx->id,                  rx->nb_thresh);
     SetPropI1("receiver.%d.nnr_model", rx->id,                  rx->nnr_model);
     SetPropF1("receiver.%d.nnr_floor", rx->id,                  rx->nnr_floor);
-    SetPropF1("receiver.%d.nr4_reduction_amount", rx->id,       rx->nr4_reduction_amount);
-    SetPropF1("receiver.%d.nr4_smoothing_factor", rx->id,       rx->nr4_smoothing_factor);
-    SetPropF1("receiver.%d.nr4_whitening_factor", rx->id,       rx->nr4_whitening_factor);
-    SetPropF1("receiver.%d.nr4_noise_rescale", rx->id,          rx->nr4_noise_rescale);
-    SetPropF1("receiver.%d.nr4_post_threshold", rx->id,         rx->nr4_post_threshold);
-    SetPropI1("receiver.%d.nr4_noise_scaling_type", rx->id,     rx->nr4_noise_scaling_type);
     SetPropI1("receiver.%d.deviation", rx->id,                  rx->deviation);
     SetPropI1("receiver.%d.squelch_enable", rx->id,             rx->squelch_enable);
     SetPropF1("receiver.%d.squelch", rx->id,                    rx->squelch);
@@ -465,12 +459,6 @@ void rx_restore_state(RECEIVER *rx) {
     GetPropF1("receiver.%d.nb_thresh", rx->id,                  rx->nb_thresh);
     GetPropI1("receiver.%d.nnr_model", rx->id,                  rx->nnr_model);
     GetPropF1("receiver.%d.nnr_floor", rx->id,                  rx->nnr_floor);
-    GetPropF1("receiver.%d.nr4_reduction_amount", rx->id,       rx->nr4_reduction_amount);
-    GetPropF1("receiver.%d.nr4_smoothing_factor", rx->id,       rx->nr4_smoothing_factor);
-    GetPropF1("receiver.%d.nr4_whitening_factor", rx->id,       rx->nr4_whitening_factor);
-    GetPropF1("receiver.%d.nr4_noise_rescale", rx->id,          rx->nr4_noise_rescale);
-    GetPropF1("receiver.%d.nr4_post_threshold", rx->id,         rx->nr4_post_threshold);
-    GetPropI1("receiver.%d.nr4_noise_scaling_type", rx->id,     rx->nr4_noise_scaling_type);
     GetPropI1("receiver.%d.deviation", rx->id,                  rx->deviation);
     GetPropI1("receiver.%d.squelch_enable", rx->id,             rx->squelch_enable);
     GetPropF1("receiver.%d.squelch", rx->id,                    rx->squelch);
@@ -844,12 +832,6 @@ RECEIVER *rx_create_receiver(int id, int width, int height) {
   rx->nb2_mode = 0;               // Zero mode
   rx->nnr_model = 0;              // Standard
   rx->nnr_floor = -25.0;          // This is the default
-  rx->nr4_reduction_amount = 10.0;
-  rx->nr4_smoothing_factor = 20.0;
-  rx->nr4_whitening_factor = 0.0;
-  rx->nr4_noise_rescale = 2.0;
-  rx->nr4_post_threshold = -3.0;
-  rx->nr4_noise_scaling_type = 0;
   for (int i = 0; i < 3; i++ ) {
     rx->multi_notch_enable[i] = 0;
     rx->multi_notch_center[i] = 0.0;
@@ -2241,12 +2223,6 @@ void rx_set_noise(const RECEIVER *rx) {
     RXTXprofile[mode].rx.nb_thresh = rx->nb_thresh;
     RXTXprofile[mode].rx.nnr_model = rx->nnr_model;
     RXTXprofile[mode].rx.nnr_floor = rx->nnr_floor;
-    RXTXprofile[mode].rx.nr4_reduction_amount = rx->nr4_reduction_amount;
-    RXTXprofile[mode].rx.nr4_smoothing_factor = rx->nr4_smoothing_factor;
-    RXTXprofile[mode].rx.nr4_whitening_factor = rx->nr4_whitening_factor;
-    RXTXprofile[mode].rx.nr4_noise_rescale = rx->nr4_noise_rescale;
-    RXTXprofile[mode].rx.nr4_post_threshold = rx->nr4_post_threshold;
-    RXTXprofile[mode].rx.nr4_noise_scaling_type = rx->nr4_noise_scaling_type;
     profiles_copy_rxtxprofile(mode);
   }
   g_idle_add(ext_vfo_update, NULL);
@@ -2276,7 +2252,6 @@ void rx_set_noise(const RECEIVER *rx) {
   SetRXAANRRun(rx->id, 0);
   SetRXAEMNRRun(rx->id, 0);
   SetRXANNRRun(rx->id, 0);
-  SetRXASBNRRun(rx->id, 0);
   //
   // NR
   //
@@ -2310,16 +2285,6 @@ void rx_set_noise(const RECEIVER *rx) {
     (void) SetRXANNRModel(rx->id,         rx->nnr_model);
   }
   //
-  // NR4
-  //
-  SetRXASBNRreductionAmount(rx->id,     rx->nr4_reduction_amount);
-  SetRXASBNRsmoothingFactor(rx->id,     rx->nr4_smoothing_factor);
-  SetRXASBNRwhiteningFactor(rx->id,     rx->nr4_whitening_factor);
-  SetRXASBNRnoiseRescale(rx->id,        rx->nr4_noise_rescale);
-  SetRXASBNRpostFilterThreshold(rx->id, rx->nr4_post_threshold);
-  SetRXASBNRnoiseScalingType(rx->id,    rx->nr4_noise_scaling_type);
-  SetRXASBNRPosition(rx->id,            rx->nr_agc);
-  //
   // Enable exactly the selected noise-reduction engine.
   //
   switch (rx->nr) {
@@ -2331,9 +2296,6 @@ void rx_set_noise(const RECEIVER *rx) {
     break;
   case 3:
     SetRXANNRRun(rx->id, 1);
-    break;
-  case 4:
-    SetRXASBNRRun(rx->id, 1);
     break;
   default:
     // no NR selected

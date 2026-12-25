@@ -4,7 +4,6 @@
 #
 
 CFLAGS?= -pthread -O3 -D_GNU_SOURCE -Wno-parentheses -Wcast-align
-CFLAGS += -I../libspecbleach/include
 
 FFTWINCLUDE=`pkg-config --cflags fftw3`
 
@@ -76,7 +75,6 @@ resample.o \
 reshb.o \
 rmatch.o \
 RXA.o \
-sbnr.o \
 sender.o \
 shift.o \
 siphon.o \
@@ -117,8 +115,7 @@ clean:
 DEPEND:
 	rm -f DEPEND
 	touch DEPEND
-	export LC_ALL=C && makedepend -D__APPLE__ -D__linux__ -f DEPEND -I. \
-		-I../libspecbleach/include *.c *.h
+	export LC_ALL=C && makedepend -D__APPLE__ -D__linux__ -f DEPEND -I. *.c *.h
 
 #############################################################################
 #
@@ -129,851 +126,821 @@ DEPEND:
 # DO NOT DELETE
 
 RXA.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-RXA.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-RXA.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-RXA.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-RXA.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-RXA.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-RXA.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-RXA.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-RXA.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-RXA.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-RXA.o: utilities.h wbfm.h wcpAGC.h
+RXA.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+RXA.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+RXA.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h eq.h
+RXA.o: fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h gen.h
+RXA.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
+RXA.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
+RXA.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h
+RXA.o: reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+RXA.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 TXA.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-TXA.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-TXA.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-TXA.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-TXA.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-TXA.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-TXA.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-TXA.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-TXA.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-TXA.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-TXA.o: utilities.h wbfm.h wcpAGC.h
+TXA.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+TXA.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+TXA.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h eq.h
+TXA.o: fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h gen.h
+TXA.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
+TXA.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
+TXA.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h
+TXA.o: reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+TXA.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 amd.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-amd.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-amd.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-amd.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-amd.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-amd.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-amd.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-amd.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-amd.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-amd.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-amd.o: utilities.h wbfm.h wcpAGC.h
+amd.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+amd.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+amd.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h eq.h
+amd.o: fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h gen.h
+amd.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
+amd.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
+amd.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h
+amd.o: reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+amd.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 ammod.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-ammod.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-ammod.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-ammod.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-ammod.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-ammod.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-ammod.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-ammod.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-ammod.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-ammod.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-ammod.o: utilities.h wbfm.h wcpAGC.h
+ammod.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+ammod.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+ammod.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h
+ammod.o: eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h
+ammod.o: gen.h icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h
+ammod.o: nurbs_fit.h lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h
+ammod.o: nnr.h nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h
+ammod.o: resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h
+ammod.o: siphon.h slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h
+ammod.o: wcpAGC.h
 amsq.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-amsq.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-amsq.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-amsq.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-amsq.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-amsq.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-amsq.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-amsq.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-amsq.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-amsq.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-amsq.o: utilities.h wbfm.h wcpAGC.h
+amsq.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+amsq.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+amsq.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h eq.h
+amsq.o: fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h gen.h
+amsq.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
+amsq.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
+amsq.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h
+amsq.o: reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+amsq.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 analyzer.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h
-analyzer.o: analyzer.h comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h
-analyzer.o: fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h
-analyzer.o: cmath.h compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h
-analyzer.o: sbnr.h ../libspecbleach/include/specbleach_adenoiser.h emph.h
-analyzer.o: eq.h fcurve.h fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h
-analyzer.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
-analyzer.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
-analyzer.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h
-analyzer.o: resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h
-analyzer.o: shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h utilities.h
-analyzer.o: wbfm.h wcpAGC.h
+analyzer.o: analyzer.h comm.h anf.h anr.h anull.h apfshadow.h bandpass.h
+analyzer.o: firmin.h fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h
+analyzer.o: comm.h cmath.h compress.h delay.h dexp.h div.h doublepole.h eer.h
+analyzer.o: emnr.h emph.h eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h
+analyzer.o: gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h comm.h iqc.h
+analyzer.o: nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h meter.h
+analyzer.o: meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
+analyzer.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
+analyzer.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
+analyzer.o: utilities.h wbfm.h wcpAGC.h
 anf.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-anf.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-anf.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-anf.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-anf.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-anf.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-anf.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-anf.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-anf.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-anf.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-anf.o: utilities.h wbfm.h wcpAGC.h
+anf.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+anf.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+anf.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h eq.h
+anf.o: fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h gen.h
+anf.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
+anf.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
+anf.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h
+anf.o: reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+anf.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 anr.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-anr.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-anr.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-anr.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-anr.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-anr.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-anr.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-anr.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-anr.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-anr.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-anr.o: utilities.h wbfm.h wcpAGC.h
+anr.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+anr.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+anr.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h eq.h
+anr.o: fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h gen.h
+anr.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
+anr.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
+anr.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h
+anr.o: reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+anr.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
+anull.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
+anull.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+anull.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+anull.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h
+anull.o: eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h
+anull.o: gen.h icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h
+anull.o: nurbs_fit.h lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h
+anull.o: nnr.h nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h
+anull.o: resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h
+anull.o: siphon.h slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h
+anull.o: wcpAGC.h nnet.h nnio.h
 apfshadow.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h
-apfshadow.o: analyzer.h comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h
-apfshadow.o: fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h
-apfshadow.o: cmath.h compress.h delay.h dexp.h div.h doublepole.h eer.h
-apfshadow.o: emnr.h sbnr.h ../libspecbleach/include/specbleach_adenoiser.h
-apfshadow.o: emph.h eq.h fcurve.h fmd.h fmmod.h fmsq.h gain.h gaussian.h
-apfshadow.o: gen.h icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h
-apfshadow.o: nurbs_fit.h lmath.h main.h matchedCW.h meter.h meterlog10.h
-apfshadow.o: nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h
-apfshadow.o: phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h
-apfshadow.o: sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-apfshadow.o: utilities.h wbfm.h wcpAGC.h
+apfshadow.o: analyzer.h comm.h anf.h anr.h anull.h apfshadow.h bandpass.h
+apfshadow.o: firmin.h fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h
+apfshadow.o: channel.h comm.h cmath.h compress.h delay.h dexp.h div.h
+apfshadow.o: doublepole.h eer.h emnr.h emph.h eq.h fcurve.h fmd.h fmmod.h
+apfshadow.o: fmsq.h functions.h gain.h gaussian.h gen.h icfir.h iir.h
+apfshadow.o: iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h
+apfshadow.o: matchedCW.h meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h
+apfshadow.o: nobII.h osctrl.h patchpanel.h phrot.h resample.h reshb.h
+apfshadow.o: rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h slew.h
+apfshadow.o: snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 bandpass.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h
-bandpass.o: analyzer.h comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h
-bandpass.o: fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h
-bandpass.o: cmath.h compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h
-bandpass.o: sbnr.h ../libspecbleach/include/specbleach_adenoiser.h emph.h
-bandpass.o: eq.h fcurve.h fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h
-bandpass.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
-bandpass.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
-bandpass.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h
-bandpass.o: resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h
-bandpass.o: shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h utilities.h
-bandpass.o: wbfm.h wcpAGC.h
+bandpass.o: analyzer.h comm.h anf.h anr.h anull.h apfshadow.h bandpass.h
+bandpass.o: firmin.h fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h
+bandpass.o: comm.h cmath.h compress.h delay.h dexp.h div.h doublepole.h eer.h
+bandpass.o: emnr.h emph.h eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h
+bandpass.o: gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h comm.h iqc.h
+bandpass.o: nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h meter.h
+bandpass.o: meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
+bandpass.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
+bandpass.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
+bandpass.o: utilities.h wbfm.h wcpAGC.h
 calcc.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-calcc.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-calcc.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-calcc.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-calcc.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-calcc.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-calcc.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-calcc.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-calcc.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-calcc.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-calcc.o: utilities.h wbfm.h wcpAGC.h extrapolate.h
+calcc.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+calcc.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+calcc.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h
+calcc.o: eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h
+calcc.o: gen.h icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h
+calcc.o: nurbs_fit.h lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h
+calcc.o: nnr.h nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h
+calcc.o: resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h
+calcc.o: siphon.h slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h
+calcc.o: wcpAGC.h extrapolate.h
 cblock.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-cblock.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-cblock.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
-cblock.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-cblock.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h
-cblock.o: fcurve.h fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h
-cblock.o: iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h
-cblock.o: matchedCW.h meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h
-cblock.o: nobII.h osctrl.h patchpanel.h phrot.h resample.h reshb.h rmatch.h
-cblock.o: varsamp.h RXA.h comm.h sender.h shift.h siphon.h slew.h snb.h
-cblock.o: ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
+cblock.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+cblock.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+cblock.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h
+cblock.o: eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h
+cblock.o: gen.h icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h
+cblock.o: nurbs_fit.h lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h
+cblock.o: nnr.h nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h
+cblock.o: resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h
+cblock.o: siphon.h slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h
+cblock.o: wcpAGC.h
 cfcomp.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-cfcomp.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-cfcomp.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
-cfcomp.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-cfcomp.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h
-cfcomp.o: fcurve.h fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h
-cfcomp.o: iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h
-cfcomp.o: matchedCW.h meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h
-cfcomp.o: nobII.h osctrl.h patchpanel.h phrot.h resample.h reshb.h rmatch.h
-cfcomp.o: varsamp.h RXA.h comm.h sender.h shift.h siphon.h slew.h snb.h
-cfcomp.o: ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
+cfcomp.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+cfcomp.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+cfcomp.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h
+cfcomp.o: eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h
+cfcomp.o: gen.h icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h
+cfcomp.o: nurbs_fit.h lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h
+cfcomp.o: nnr.h nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h
+cfcomp.o: resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h
+cfcomp.o: siphon.h slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h
+cfcomp.o: wcpAGC.h
 cfir.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-cfir.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-cfir.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-cfir.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-cfir.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-cfir.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-cfir.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-cfir.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-cfir.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-cfir.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-cfir.o: utilities.h wbfm.h wcpAGC.h
+cfir.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+cfir.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+cfir.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h eq.h
+cfir.o: fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h gen.h
+cfir.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
+cfir.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
+cfir.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h
+cfir.o: reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+cfir.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 channel.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h
-channel.o: analyzer.h comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h
-channel.o: fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h
-channel.o: cmath.h compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h
-channel.o: sbnr.h ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h
-channel.o: fcurve.h fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h
-channel.o: iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h
-channel.o: main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h nnrbypass.h
-channel.o: nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h reshb.h
-channel.o: rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h slew.h
-channel.o: snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
+channel.o: analyzer.h comm.h anf.h anr.h anull.h apfshadow.h bandpass.h
+channel.o: firmin.h fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h
+channel.o: comm.h cmath.h compress.h delay.h dexp.h div.h doublepole.h eer.h
+channel.o: emnr.h emph.h eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h
+channel.o: gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h comm.h iqc.h
+channel.o: nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h meter.h
+channel.o: meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
+channel.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
+channel.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
+channel.o: utilities.h wbfm.h wcpAGC.h
 cmath.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-cmath.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-cmath.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-cmath.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-cmath.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-cmath.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-cmath.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-cmath.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-cmath.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-cmath.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-cmath.o: utilities.h wbfm.h wcpAGC.h
+cmath.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+cmath.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+cmath.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h
+cmath.o: eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h
+cmath.o: gen.h icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h
+cmath.o: nurbs_fit.h lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h
+cmath.o: nnr.h nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h
+cmath.o: resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h
+cmath.o: siphon.h slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h
+cmath.o: wcpAGC.h
 compress.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h
-compress.o: analyzer.h comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h
-compress.o: fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h
-compress.o: cmath.h compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h
-compress.o: sbnr.h ../libspecbleach/include/specbleach_adenoiser.h emph.h
-compress.o: eq.h fcurve.h fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h
-compress.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
-compress.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
-compress.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h
-compress.o: resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h
-compress.o: shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h utilities.h
-compress.o: wbfm.h wcpAGC.h
+compress.o: analyzer.h comm.h anf.h anr.h anull.h apfshadow.h bandpass.h
+compress.o: firmin.h fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h
+compress.o: comm.h cmath.h compress.h delay.h dexp.h div.h doublepole.h eer.h
+compress.o: emnr.h emph.h eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h
+compress.o: gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h comm.h iqc.h
+compress.o: nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h meter.h
+compress.o: meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
+compress.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
+compress.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
+compress.o: utilities.h wbfm.h wcpAGC.h
 delay.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-delay.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-delay.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-delay.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-delay.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-delay.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-delay.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-delay.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-delay.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-delay.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-delay.o: utilities.h wbfm.h wcpAGC.h
+delay.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+delay.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+delay.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h
+delay.o: eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h
+delay.o: gen.h icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h
+delay.o: nurbs_fit.h lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h
+delay.o: nnr.h nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h
+delay.o: resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h
+delay.o: siphon.h slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h
+delay.o: wcpAGC.h
 dexp.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-dexp.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-dexp.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-dexp.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-dexp.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-dexp.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-dexp.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-dexp.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-dexp.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-dexp.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-dexp.o: utilities.h wbfm.h wcpAGC.h
+dexp.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+dexp.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+dexp.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h eq.h
+dexp.o: fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h gen.h
+dexp.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
+dexp.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
+dexp.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h
+dexp.o: reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+dexp.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 div.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-div.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-div.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-div.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-div.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-div.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-div.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-div.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-div.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-div.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-div.o: utilities.h wbfm.h wcpAGC.h
+div.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+div.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+div.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h eq.h
+div.o: fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h gen.h
+div.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
+div.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
+div.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h
+div.o: reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+div.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 doublepole.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h
-doublepole.o: analyzer.h comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h
-doublepole.o: fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h
-doublepole.o: cmath.h compress.h delay.h dexp.h div.h doublepole.h eer.h
-doublepole.o: emnr.h sbnr.h ../libspecbleach/include/specbleach_adenoiser.h
-doublepole.o: emph.h eq.h fcurve.h fmd.h fmmod.h fmsq.h gain.h gaussian.h
-doublepole.o: gen.h icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h
-doublepole.o: nurbs_fit.h lmath.h main.h matchedCW.h meter.h meterlog10.h
-doublepole.o: nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h
-doublepole.o: phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h
-doublepole.o: sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-doublepole.o: utilities.h wbfm.h wcpAGC.h
+doublepole.o: analyzer.h comm.h anf.h anr.h anull.h apfshadow.h bandpass.h
+doublepole.o: firmin.h fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h
+doublepole.o: channel.h comm.h cmath.h compress.h delay.h dexp.h div.h
+doublepole.o: doublepole.h eer.h emnr.h emph.h eq.h fcurve.h fmd.h fmmod.h
+doublepole.o: fmsq.h functions.h gain.h gaussian.h gen.h icfir.h iir.h
+doublepole.o: iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h
+doublepole.o: main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h nnrbypass.h
+doublepole.o: nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h reshb.h
+doublepole.o: rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+doublepole.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 eer.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-eer.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-eer.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-eer.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-eer.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-eer.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-eer.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-eer.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-eer.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-eer.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-eer.o: utilities.h wbfm.h wcpAGC.h
+eer.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+eer.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+eer.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h eq.h
+eer.o: fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h gen.h
+eer.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
+eer.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
+eer.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h
+eer.o: reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+eer.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 emnr.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-emnr.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-emnr.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-emnr.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-emnr.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-emnr.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-emnr.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-emnr.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-emnr.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-emnr.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-emnr.o: utilities.h wbfm.h wcpAGC.h calculus.h zetaHat.h
+emnr.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+emnr.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+emnr.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h eq.h
+emnr.o: fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h gen.h
+emnr.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
+emnr.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
+emnr.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h
+emnr.o: reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+emnr.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
+emnr.o: calculus.h zetaHat.h
 emph.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-emph.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-emph.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-emph.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-emph.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-emph.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-emph.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-emph.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-emph.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-emph.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-emph.o: utilities.h wbfm.h wcpAGC.h
+emph.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+emph.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+emph.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h eq.h
+emph.o: fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h gen.h
+emph.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
+emph.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
+emph.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h
+emph.o: reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+emph.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 eq.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-eq.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-eq.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-eq.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-eq.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-eq.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-eq.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-eq.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-eq.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h
-eq.o: sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h utilities.h
-eq.o: wbfm.h wcpAGC.h
+eq.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+eq.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+eq.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h eq.h
+eq.o: fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h gen.h
+eq.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h
+eq.o: main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h
+eq.o: nobII.h osctrl.h patchpanel.h phrot.h resample.h reshb.h rmatch.h
+eq.o: varsamp.h RXA.h comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h
+eq.o: TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 extrapolate.o: extrapolate.h wdsp_align.h
 fcurve.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-fcurve.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-fcurve.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
-fcurve.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-fcurve.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h
-fcurve.o: fcurve.h fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h
-fcurve.o: iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h
-fcurve.o: matchedCW.h meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h
-fcurve.o: nobII.h osctrl.h patchpanel.h phrot.h resample.h reshb.h rmatch.h
-fcurve.o: varsamp.h RXA.h comm.h sender.h shift.h siphon.h slew.h snb.h
-fcurve.o: ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
+fcurve.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+fcurve.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+fcurve.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h
+fcurve.o: eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h
+fcurve.o: gen.h icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h
+fcurve.o: nurbs_fit.h lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h
+fcurve.o: nnr.h nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h
+fcurve.o: resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h
+fcurve.o: siphon.h slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h
+fcurve.o: wcpAGC.h
 fir.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-fir.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-fir.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-fir.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-fir.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-fir.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-fir.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-fir.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-fir.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-fir.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-fir.o: utilities.h wbfm.h wcpAGC.h
+fir.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+fir.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+fir.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h eq.h
+fir.o: fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h gen.h
+fir.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
+fir.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
+fir.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h
+fir.o: reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+fir.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 firmin.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-firmin.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-firmin.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
-firmin.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-firmin.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h
-firmin.o: fcurve.h fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h
-firmin.o: iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h
-firmin.o: matchedCW.h meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h
-firmin.o: nobII.h osctrl.h patchpanel.h phrot.h resample.h reshb.h rmatch.h
-firmin.o: varsamp.h RXA.h comm.h sender.h shift.h siphon.h slew.h snb.h
-firmin.o: ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
+firmin.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+firmin.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+firmin.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h
+firmin.o: eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h
+firmin.o: gen.h icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h
+firmin.o: nurbs_fit.h lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h
+firmin.o: nnr.h nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h
+firmin.o: resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h
+firmin.o: siphon.h slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h
+firmin.o: wcpAGC.h
 fmd.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-fmd.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-fmd.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-fmd.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-fmd.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-fmd.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-fmd.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-fmd.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-fmd.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-fmd.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-fmd.o: utilities.h wbfm.h wcpAGC.h
+fmd.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+fmd.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+fmd.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h eq.h
+fmd.o: fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h gen.h
+fmd.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
+fmd.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
+fmd.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h
+fmd.o: reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+fmd.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 fmmod.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-fmmod.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-fmmod.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-fmmod.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-fmmod.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-fmmod.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-fmmod.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-fmmod.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-fmmod.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-fmmod.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-fmmod.o: utilities.h wbfm.h wcpAGC.h
+fmmod.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+fmmod.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+fmmod.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h
+fmmod.o: eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h
+fmmod.o: gen.h icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h
+fmmod.o: nurbs_fit.h lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h
+fmmod.o: nnr.h nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h
+fmmod.o: resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h
+fmmod.o: siphon.h slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h
+fmmod.o: wcpAGC.h
 fmsq.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-fmsq.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-fmsq.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-fmsq.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-fmsq.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-fmsq.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-fmsq.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-fmsq.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-fmsq.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-fmsq.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-fmsq.o: utilities.h wbfm.h wcpAGC.h
+fmsq.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+fmsq.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+fmsq.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h eq.h
+fmsq.o: fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h gen.h
+fmsq.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
+fmsq.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
+fmsq.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h
+fmsq.o: reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+fmsq.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
+functions.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h
+functions.o: analyzer.h comm.h anf.h anr.h anull.h apfshadow.h bandpass.h
+functions.o: firmin.h fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h
+functions.o: channel.h comm.h cmath.h compress.h delay.h dexp.h div.h
+functions.o: doublepole.h eer.h emnr.h emph.h eq.h fcurve.h fmd.h fmmod.h
+functions.o: fmsq.h functions.h gain.h gaussian.h gen.h icfir.h iir.h
+functions.o: iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h
+functions.o: matchedCW.h meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h
+functions.o: nobII.h osctrl.h patchpanel.h phrot.h resample.h reshb.h
+functions.o: rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h slew.h
+functions.o: snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 gain.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-gain.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-gain.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-gain.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-gain.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-gain.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-gain.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-gain.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-gain.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-gain.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-gain.o: utilities.h wbfm.h wcpAGC.h
+gain.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+gain.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+gain.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h eq.h
+gain.o: fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h gen.h
+gain.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
+gain.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
+gain.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h
+gain.o: reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+gain.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 gaussian.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h
-gaussian.o: analyzer.h comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h
-gaussian.o: fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h
-gaussian.o: cmath.h compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h
-gaussian.o: sbnr.h ../libspecbleach/include/specbleach_adenoiser.h emph.h
-gaussian.o: eq.h fcurve.h fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h
-gaussian.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
-gaussian.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
-gaussian.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h
-gaussian.o: resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h
-gaussian.o: shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h utilities.h
-gaussian.o: wbfm.h wcpAGC.h
+gaussian.o: analyzer.h comm.h anf.h anr.h anull.h apfshadow.h bandpass.h
+gaussian.o: firmin.h fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h
+gaussian.o: comm.h cmath.h compress.h delay.h dexp.h div.h doublepole.h eer.h
+gaussian.o: emnr.h emph.h eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h
+gaussian.o: gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h comm.h iqc.h
+gaussian.o: nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h meter.h
+gaussian.o: meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
+gaussian.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
+gaussian.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
+gaussian.o: utilities.h wbfm.h wcpAGC.h
 gen.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-gen.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-gen.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-gen.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-gen.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-gen.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-gen.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-gen.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-gen.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-gen.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-gen.o: utilities.h wbfm.h wcpAGC.h
+gen.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+gen.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+gen.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h eq.h
+gen.o: fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h gen.h
+gen.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
+gen.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
+gen.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h
+gen.o: reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+gen.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 icfir.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-icfir.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-icfir.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-icfir.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-icfir.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-icfir.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-icfir.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-icfir.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-icfir.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-icfir.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-icfir.o: utilities.h wbfm.h wcpAGC.h
+icfir.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+icfir.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+icfir.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h
+icfir.o: eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h
+icfir.o: gen.h icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h
+icfir.o: nurbs_fit.h lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h
+icfir.o: nnr.h nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h
+icfir.o: resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h
+icfir.o: siphon.h slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h
+icfir.o: wcpAGC.h
 iir.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-iir.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-iir.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-iir.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-iir.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-iir.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-iir.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-iir.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-iir.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-iir.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-iir.o: utilities.h wbfm.h wcpAGC.h
+iir.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+iir.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+iir.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h eq.h
+iir.o: fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h gen.h
+iir.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
+iir.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
+iir.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h
+iir.o: reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+iir.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 iobuffs.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h
-iobuffs.o: analyzer.h comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h
-iobuffs.o: fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h
-iobuffs.o: cmath.h compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h
-iobuffs.o: sbnr.h ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h
-iobuffs.o: fcurve.h fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h
-iobuffs.o: iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h
-iobuffs.o: main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h nnrbypass.h
-iobuffs.o: nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h reshb.h
-iobuffs.o: rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h slew.h
-iobuffs.o: snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
+iobuffs.o: analyzer.h comm.h anf.h anr.h anull.h apfshadow.h bandpass.h
+iobuffs.o: firmin.h fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h
+iobuffs.o: comm.h cmath.h compress.h delay.h dexp.h div.h doublepole.h eer.h
+iobuffs.o: emnr.h emph.h eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h
+iobuffs.o: gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h comm.h iqc.h
+iobuffs.o: nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h meter.h
+iobuffs.o: meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
+iobuffs.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
+iobuffs.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
+iobuffs.o: utilities.h wbfm.h wcpAGC.h
 iqc.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-iqc.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-iqc.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-iqc.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-iqc.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-iqc.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-iqc.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-iqc.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-iqc.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-iqc.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-iqc.o: utilities.h wbfm.h wcpAGC.h
+iqc.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+iqc.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+iqc.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h eq.h
+iqc.o: fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h gen.h
+iqc.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
+iqc.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
+iqc.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h
+iqc.o: reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+iqc.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 lmath.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-lmath.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-lmath.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-lmath.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-lmath.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-lmath.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-lmath.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-lmath.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-lmath.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-lmath.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-lmath.o: utilities.h wbfm.h wcpAGC.h
+lmath.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+lmath.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+lmath.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h
+lmath.o: eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h
+lmath.o: gen.h icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h
+lmath.o: nurbs_fit.h lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h
+lmath.o: nnr.h nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h
+lmath.o: resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h
+lmath.o: siphon.h slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h
+lmath.o: wcpAGC.h
 main.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-main.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-main.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-main.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-main.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-main.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-main.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-main.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-main.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-main.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-main.o: utilities.h wbfm.h wcpAGC.h
+main.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+main.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+main.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h eq.h
+main.o: fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h gen.h
+main.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
+main.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
+main.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h
+main.o: reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+main.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 matchedCW.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h
-matchedCW.o: analyzer.h comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h
-matchedCW.o: fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h
-matchedCW.o: cmath.h compress.h delay.h dexp.h div.h doublepole.h eer.h
-matchedCW.o: emnr.h sbnr.h ../libspecbleach/include/specbleach_adenoiser.h
-matchedCW.o: emph.h eq.h fcurve.h fmd.h fmmod.h fmsq.h gain.h gaussian.h
-matchedCW.o: gen.h icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h
-matchedCW.o: nurbs_fit.h lmath.h main.h matchedCW.h meter.h meterlog10.h
-matchedCW.o: nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h
-matchedCW.o: phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h
-matchedCW.o: sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-matchedCW.o: utilities.h wbfm.h wcpAGC.h
+matchedCW.o: analyzer.h comm.h anf.h anr.h anull.h apfshadow.h bandpass.h
+matchedCW.o: firmin.h fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h
+matchedCW.o: channel.h comm.h cmath.h compress.h delay.h dexp.h div.h
+matchedCW.o: doublepole.h eer.h emnr.h emph.h eq.h fcurve.h fmd.h fmmod.h
+matchedCW.o: fmsq.h functions.h gain.h gaussian.h gen.h icfir.h iir.h
+matchedCW.o: iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h
+matchedCW.o: matchedCW.h meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h
+matchedCW.o: nobII.h osctrl.h patchpanel.h phrot.h resample.h reshb.h
+matchedCW.o: rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h slew.h
+matchedCW.o: snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 meter.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-meter.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-meter.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-meter.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-meter.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-meter.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-meter.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-meter.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-meter.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-meter.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-meter.o: utilities.h wbfm.h wcpAGC.h
+meter.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+meter.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+meter.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h
+meter.o: eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h
+meter.o: gen.h icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h
+meter.o: nurbs_fit.h lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h
+meter.o: nnr.h nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h
+meter.o: resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h
+meter.o: siphon.h slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h
+meter.o: wcpAGC.h
 meterlog10.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h
-meterlog10.o: analyzer.h comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h
-meterlog10.o: fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h
-meterlog10.o: cmath.h compress.h delay.h dexp.h div.h doublepole.h eer.h
-meterlog10.o: emnr.h sbnr.h ../libspecbleach/include/specbleach_adenoiser.h
-meterlog10.o: emph.h eq.h fcurve.h fmd.h fmmod.h fmsq.h gain.h gaussian.h
-meterlog10.o: gen.h icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h
-meterlog10.o: nurbs_fit.h lmath.h main.h matchedCW.h meter.h meterlog10.h
-meterlog10.o: nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h
-meterlog10.o: phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h
-meterlog10.o: sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-meterlog10.o: utilities.h wbfm.h wcpAGC.h
+meterlog10.o: analyzer.h comm.h anf.h anr.h anull.h apfshadow.h bandpass.h
+meterlog10.o: firmin.h fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h
+meterlog10.o: channel.h comm.h cmath.h compress.h delay.h dexp.h div.h
+meterlog10.o: doublepole.h eer.h emnr.h emph.h eq.h fcurve.h fmd.h fmmod.h
+meterlog10.o: fmsq.h functions.h gain.h gaussian.h gen.h icfir.h iir.h
+meterlog10.o: iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h
+meterlog10.o: main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h nnrbypass.h
+meterlog10.o: nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h reshb.h
+meterlog10.o: rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+meterlog10.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 nbp.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-nbp.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-nbp.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-nbp.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-nbp.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-nbp.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-nbp.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-nbp.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-nbp.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-nbp.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-nbp.o: utilities.h wbfm.h wcpAGC.h
+nbp.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+nbp.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+nbp.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h eq.h
+nbp.o: fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h gen.h
+nbp.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
+nbp.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
+nbp.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h
+nbp.o: reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+nbp.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 nnet.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-nnet.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-nnet.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-nnet.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-nnet.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-nnet.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-nnet.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-nnet.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-nnet.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-nnet.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-nnet.o: utilities.h wbfm.h wcpAGC.h nnet_profile.h nnet.h nnio.h
+nnet.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+nnet.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+nnet.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h eq.h
+nnet.o: fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h gen.h
+nnet.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
+nnet.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
+nnet.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h
+nnet.o: reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+nnet.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
+nnet.o: nnet_profile.h nnet.h nnio.h
 nnio.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-nnio.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-nnio.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-nnio.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-nnio.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-nnio.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-nnio.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-nnio.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-nnio.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-nnio.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-nnio.o: utilities.h wbfm.h wcpAGC.h
+nnio.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+nnio.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+nnio.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h eq.h
+nnio.o: fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h gen.h
+nnio.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
+nnio.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
+nnio.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h
+nnio.o: reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+nnio.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 nnr.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-nnr.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-nnr.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-nnr.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-nnr.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-nnr.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-nnr.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-nnr.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-nnr.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-nnr.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-nnr.o: utilities.h wbfm.h wcpAGC.h nnet.h nnio.h
+nnr.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+nnr.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+nnr.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h eq.h
+nnr.o: fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h gen.h
+nnr.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
+nnr.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
+nnr.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h
+nnr.o: reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+nnr.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h nnet.h
+nnr.o: nnio.h
 nnrbypass.o: wdsp_align.h wdsp_platform.h fir.h firmin.h
 nob.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-nob.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-nob.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-nob.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-nob.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-nob.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-nob.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-nob.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-nob.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-nob.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-nob.o: utilities.h wbfm.h wcpAGC.h
+nob.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+nob.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+nob.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h eq.h
+nob.o: fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h gen.h
+nob.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
+nob.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
+nob.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h
+nob.o: reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+nob.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 nobII.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-nobII.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-nobII.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-nobII.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-nobII.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-nobII.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-nobII.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-nobII.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-nobII.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-nobII.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-nobII.o: utilities.h wbfm.h wcpAGC.h
+nobII.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+nobII.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+nobII.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h
+nobII.o: eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h
+nobII.o: gen.h icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h
+nobII.o: nurbs_fit.h lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h
+nobII.o: nnr.h nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h
+nobII.o: resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h
+nobII.o: siphon.h slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h
+nobII.o: wcpAGC.h
 nurbs.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-nurbs.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-nurbs.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-nurbs.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-nurbs.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-nurbs.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-nurbs.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-nurbs.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-nurbs.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-nurbs.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-nurbs.o: utilities.h wbfm.h wcpAGC.h
+nurbs.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+nurbs.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+nurbs.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h
+nurbs.o: eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h
+nurbs.o: gen.h icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h
+nurbs.o: nurbs_fit.h lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h
+nurbs.o: nnr.h nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h
+nurbs.o: resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h
+nurbs.o: siphon.h slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h
+nurbs.o: wcpAGC.h
 nurbs_fit.o: nurbs_fit.h wdsp_align.h
 nurbs_spline.o: nurbs_spline.h nurbs_fit.h wdsp_align.h
 osctrl.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-osctrl.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-osctrl.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
-osctrl.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-osctrl.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h
-osctrl.o: fcurve.h fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h
-osctrl.o: iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h
-osctrl.o: matchedCW.h meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h
-osctrl.o: nobII.h osctrl.h patchpanel.h phrot.h resample.h reshb.h rmatch.h
-osctrl.o: varsamp.h RXA.h comm.h sender.h shift.h siphon.h slew.h snb.h
-osctrl.o: ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
+osctrl.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+osctrl.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+osctrl.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h
+osctrl.o: eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h
+osctrl.o: gen.h icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h
+osctrl.o: nurbs_fit.h lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h
+osctrl.o: nnr.h nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h
+osctrl.o: resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h
+osctrl.o: siphon.h slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h
+osctrl.o: wcpAGC.h
 patchpanel.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h
-patchpanel.o: analyzer.h comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h
-patchpanel.o: fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h
-patchpanel.o: cmath.h compress.h delay.h dexp.h div.h doublepole.h eer.h
-patchpanel.o: emnr.h sbnr.h ../libspecbleach/include/specbleach_adenoiser.h
-patchpanel.o: emph.h eq.h fcurve.h fmd.h fmmod.h fmsq.h gain.h gaussian.h
-patchpanel.o: gen.h icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h
-patchpanel.o: nurbs_fit.h lmath.h main.h matchedCW.h meter.h meterlog10.h
-patchpanel.o: nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h
-patchpanel.o: phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h
-patchpanel.o: sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-patchpanel.o: utilities.h wbfm.h wcpAGC.h
+patchpanel.o: analyzer.h comm.h anf.h anr.h anull.h apfshadow.h bandpass.h
+patchpanel.o: firmin.h fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h
+patchpanel.o: channel.h comm.h cmath.h compress.h delay.h dexp.h div.h
+patchpanel.o: doublepole.h eer.h emnr.h emph.h eq.h fcurve.h fmd.h fmmod.h
+patchpanel.o: fmsq.h functions.h gain.h gaussian.h gen.h icfir.h iir.h
+patchpanel.o: iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h
+patchpanel.o: main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h nnrbypass.h
+patchpanel.o: nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h reshb.h
+patchpanel.o: rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+patchpanel.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 phrot.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-phrot.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-phrot.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-phrot.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-phrot.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-phrot.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-phrot.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-phrot.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-phrot.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-phrot.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-phrot.o: utilities.h wbfm.h wcpAGC.h
+phrot.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+phrot.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+phrot.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h
+phrot.o: eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h
+phrot.o: gen.h icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h
+phrot.o: nurbs_fit.h lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h
+phrot.o: nnr.h nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h
+phrot.o: resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h
+phrot.o: siphon.h slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h
+phrot.o: wcpAGC.h
 resample.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h
-resample.o: analyzer.h comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h
-resample.o: fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h
-resample.o: cmath.h compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h
-resample.o: sbnr.h ../libspecbleach/include/specbleach_adenoiser.h emph.h
-resample.o: eq.h fcurve.h fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h
-resample.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
-resample.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
-resample.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h
-resample.o: resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h
-resample.o: shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h utilities.h
-resample.o: wbfm.h wcpAGC.h
+resample.o: analyzer.h comm.h anf.h anr.h anull.h apfshadow.h bandpass.h
+resample.o: firmin.h fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h
+resample.o: comm.h cmath.h compress.h delay.h dexp.h div.h doublepole.h eer.h
+resample.o: emnr.h emph.h eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h
+resample.o: gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h comm.h iqc.h
+resample.o: nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h meter.h
+resample.o: meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
+resample.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
+resample.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
+resample.o: utilities.h wbfm.h wcpAGC.h
 reshb.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-reshb.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-reshb.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-reshb.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-reshb.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-reshb.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-reshb.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-reshb.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-reshb.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-reshb.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-reshb.o: utilities.h wbfm.h wcpAGC.h
+reshb.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+reshb.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+reshb.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h
+reshb.o: eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h
+reshb.o: gen.h icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h
+reshb.o: nurbs_fit.h lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h
+reshb.o: nnr.h nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h
+reshb.o: resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h
+reshb.o: siphon.h slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h
+reshb.o: wcpAGC.h
 rmatch.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-rmatch.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-rmatch.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
-rmatch.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-rmatch.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h
-rmatch.o: fcurve.h fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h
-rmatch.o: iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h
-rmatch.o: matchedCW.h meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h
-rmatch.o: nobII.h osctrl.h patchpanel.h phrot.h resample.h reshb.h rmatch.h
-rmatch.o: varsamp.h RXA.h comm.h sender.h shift.h siphon.h slew.h snb.h
-rmatch.o: ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
-sbnr.o: ../libspecbleach/include/specbleach_adenoiser.h comm.h
-sbnr.o: wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h comm.h
-sbnr.o: anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h cblock.h
-sbnr.o: cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h delay.h
-sbnr.o: dexp.h div.h doublepole.h eer.h emnr.h sbnr.h emph.h eq.h fcurve.h
-sbnr.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-sbnr.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-sbnr.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-sbnr.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-sbnr.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-sbnr.o: utilities.h wbfm.h wcpAGC.h
+rmatch.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+rmatch.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+rmatch.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h
+rmatch.o: eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h
+rmatch.o: gen.h icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h
+rmatch.o: nurbs_fit.h lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h
+rmatch.o: nnr.h nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h
+rmatch.o: resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h
+rmatch.o: siphon.h slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h
+rmatch.o: wcpAGC.h
 sender.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-sender.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-sender.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
-sender.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-sender.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h
-sender.o: fcurve.h fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h
-sender.o: iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h
-sender.o: matchedCW.h meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h
-sender.o: nobII.h osctrl.h patchpanel.h phrot.h resample.h reshb.h rmatch.h
-sender.o: varsamp.h RXA.h comm.h sender.h shift.h siphon.h slew.h snb.h
-sender.o: ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
+sender.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+sender.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+sender.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h
+sender.o: eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h
+sender.o: gen.h icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h
+sender.o: nurbs_fit.h lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h
+sender.o: nnr.h nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h
+sender.o: resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h
+sender.o: siphon.h slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h
+sender.o: wcpAGC.h
 shift.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-shift.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-shift.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-shift.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-shift.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-shift.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-shift.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-shift.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-shift.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-shift.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-shift.o: utilities.h wbfm.h wcpAGC.h
+shift.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+shift.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+shift.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h
+shift.o: eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h
+shift.o: gen.h icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h
+shift.o: nurbs_fit.h lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h
+shift.o: nnr.h nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h
+shift.o: resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h
+shift.o: siphon.h slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h
+shift.o: wcpAGC.h
 siphon.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-siphon.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-siphon.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
-siphon.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-siphon.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h
-siphon.o: fcurve.h fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h
-siphon.o: iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h
-siphon.o: matchedCW.h meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h
-siphon.o: nobII.h osctrl.h patchpanel.h phrot.h resample.h reshb.h rmatch.h
-siphon.o: varsamp.h RXA.h comm.h sender.h shift.h siphon.h slew.h snb.h
-siphon.o: ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
+siphon.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+siphon.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+siphon.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h
+siphon.o: eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h
+siphon.o: gen.h icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h
+siphon.o: nurbs_fit.h lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h
+siphon.o: nnr.h nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h
+siphon.o: resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h
+siphon.o: siphon.h slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h
+siphon.o: wcpAGC.h
 slew.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-slew.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-slew.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-slew.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-slew.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-slew.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-slew.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-slew.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-slew.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-slew.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-slew.o: utilities.h wbfm.h wcpAGC.h
+slew.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+slew.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+slew.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h eq.h
+slew.o: fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h gen.h
+slew.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
+slew.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
+slew.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h
+slew.o: reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+slew.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 snb.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-snb.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-snb.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-snb.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-snb.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-snb.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-snb.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-snb.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-snb.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-snb.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-snb.o: utilities.h wbfm.h wcpAGC.h
+snb.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+snb.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+snb.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h eq.h
+snb.o: fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h gen.h
+snb.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
+snb.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
+snb.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h
+snb.o: reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+snb.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 snoop.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-snoop.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-snoop.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-snoop.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-snoop.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-snoop.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-snoop.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-snoop.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-snoop.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-snoop.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-snoop.o: utilities.h wbfm.h wcpAGC.h
+snoop.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+snoop.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+snoop.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h
+snoop.o: eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h
+snoop.o: gen.h icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h
+snoop.o: nurbs_fit.h lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h
+snoop.o: nnr.h nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h
+snoop.o: resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h
+snoop.o: siphon.h slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h
+snoop.o: wcpAGC.h
 ssql.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-ssql.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-ssql.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-ssql.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-ssql.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-ssql.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-ssql.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-ssql.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-ssql.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-ssql.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-ssql.o: utilities.h wbfm.h wcpAGC.h
+ssql.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+ssql.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+ssql.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h eq.h
+ssql.o: fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h gen.h
+ssql.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
+ssql.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
+ssql.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h
+ssql.o: reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+ssql.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 utilities.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h
-utilities.o: analyzer.h comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h
-utilities.o: fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h
-utilities.o: cmath.h compress.h delay.h dexp.h div.h doublepole.h eer.h
-utilities.o: emnr.h sbnr.h ../libspecbleach/include/specbleach_adenoiser.h
-utilities.o: emph.h eq.h fcurve.h fmd.h fmmod.h fmsq.h gain.h gaussian.h
-utilities.o: gen.h icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h
-utilities.o: nurbs_fit.h lmath.h main.h matchedCW.h meter.h meterlog10.h
-utilities.o: nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h
-utilities.o: phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h
-utilities.o: sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-utilities.o: utilities.h wbfm.h wcpAGC.h
+utilities.o: analyzer.h comm.h anf.h anr.h anull.h apfshadow.h bandpass.h
+utilities.o: firmin.h fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h
+utilities.o: channel.h comm.h cmath.h compress.h delay.h dexp.h div.h
+utilities.o: doublepole.h eer.h emnr.h emph.h eq.h fcurve.h fmd.h fmmod.h
+utilities.o: fmsq.h functions.h gain.h gaussian.h gen.h icfir.h iir.h
+utilities.o: iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h
+utilities.o: matchedCW.h meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h
+utilities.o: nobII.h osctrl.h patchpanel.h phrot.h resample.h reshb.h
+utilities.o: rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h slew.h
+utilities.o: snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 varsamp.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h
-varsamp.o: analyzer.h comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h
-varsamp.o: fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h
-varsamp.o: cmath.h compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h
-varsamp.o: sbnr.h ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h
-varsamp.o: fcurve.h fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h
-varsamp.o: iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h
-varsamp.o: main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h nnrbypass.h
-varsamp.o: nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h reshb.h
-varsamp.o: rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h slew.h
-varsamp.o: snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
+varsamp.o: analyzer.h comm.h anf.h anr.h anull.h apfshadow.h bandpass.h
+varsamp.o: firmin.h fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h
+varsamp.o: comm.h cmath.h compress.h delay.h dexp.h div.h doublepole.h eer.h
+varsamp.o: emnr.h emph.h eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h
+varsamp.o: gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h comm.h iqc.h
+varsamp.o: nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h meter.h
+varsamp.o: meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
+varsamp.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
+varsamp.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
+varsamp.o: utilities.h wbfm.h wcpAGC.h
 version.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h
-version.o: analyzer.h comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h
-version.o: fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h
-version.o: cmath.h compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h
-version.o: sbnr.h ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h
-version.o: fcurve.h fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h
-version.o: iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h
-version.o: main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h nnrbypass.h
-version.o: nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h reshb.h
-version.o: rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h slew.h
-version.o: snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
+version.o: analyzer.h comm.h anf.h anr.h anull.h apfshadow.h bandpass.h
+version.o: firmin.h fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h
+version.o: comm.h cmath.h compress.h delay.h dexp.h div.h doublepole.h eer.h
+version.o: emnr.h emph.h eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h
+version.o: gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h comm.h iqc.h
+version.o: nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h meter.h
+version.o: meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
+version.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
+version.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
+version.o: utilities.h wbfm.h wcpAGC.h
 wbfm.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-wbfm.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-wbfm.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-wbfm.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-wbfm.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-wbfm.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-wbfm.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-wbfm.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-wbfm.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-wbfm.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-wbfm.o: utilities.h wbfm.h wcpAGC.h
+wbfm.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+wbfm.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+wbfm.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h eq.h
+wbfm.o: fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h gen.h
+wbfm.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
+wbfm.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
+wbfm.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h
+wbfm.o: reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+wbfm.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 wcpAGC.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-wcpAGC.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-wcpAGC.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
-wcpAGC.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-wcpAGC.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h
-wcpAGC.o: fcurve.h fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h
-wcpAGC.o: iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h
-wcpAGC.o: matchedCW.h meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h
-wcpAGC.o: nobII.h osctrl.h patchpanel.h phrot.h resample.h reshb.h rmatch.h
-wcpAGC.o: varsamp.h RXA.h comm.h sender.h shift.h siphon.h slew.h snb.h
-wcpAGC.o: ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
+wcpAGC.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+wcpAGC.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+wcpAGC.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h
+wcpAGC.o: eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h
+wcpAGC.o: gen.h icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h
+wcpAGC.o: nurbs_fit.h lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h
+wcpAGC.o: nnr.h nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h
+wcpAGC.o: resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h
+wcpAGC.o: siphon.h slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h
+wcpAGC.o: wcpAGC.h
 wdsp_platform_posix.o: wdsp_platform.h wdsp_align.h
 wisdom.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-wisdom.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-wisdom.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
-wisdom.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-wisdom.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h
-wisdom.o: fcurve.h fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h
-wisdom.o: iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h
-wisdom.o: matchedCW.h meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h
-wisdom.o: nobII.h osctrl.h patchpanel.h phrot.h resample.h reshb.h rmatch.h
-wisdom.o: varsamp.h RXA.h comm.h sender.h shift.h siphon.h slew.h snb.h
-wisdom.o: ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
+wisdom.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+wisdom.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+wisdom.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h
+wisdom.o: eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h
+wisdom.o: gen.h icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h
+wisdom.o: nurbs_fit.h lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h
+wisdom.o: nnr.h nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h
+wisdom.o: resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h
+wisdom.o: siphon.h slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h
+wisdom.o: wcpAGC.h
 RXA.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-RXA.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-RXA.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-RXA.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-RXA.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-RXA.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-RXA.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-RXA.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-RXA.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-RXA.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-RXA.o: utilities.h wbfm.h wcpAGC.h
+RXA.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+RXA.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+RXA.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h eq.h
+RXA.o: fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h gen.h
+RXA.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
+RXA.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
+RXA.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h
+RXA.o: reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+RXA.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 TXA.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h
-TXA.o: comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
-TXA.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
-TXA.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-TXA.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-TXA.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-TXA.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-TXA.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-TXA.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-TXA.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-TXA.o: utilities.h wbfm.h wcpAGC.h
+TXA.o: comm.h anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h
+TXA.o: calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h
+TXA.o: compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h eq.h
+TXA.o: fcurve.h fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h gen.h
+TXA.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
+TXA.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
+TXA.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h
+TXA.o: reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h
+TXA.o: slew.h snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 analyzer.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h
-analyzer.o: analyzer.h comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h
-analyzer.o: fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h
-analyzer.o: cmath.h compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h
-analyzer.o: sbnr.h ../libspecbleach/include/specbleach_adenoiser.h emph.h
-analyzer.o: eq.h fcurve.h fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h
-analyzer.o: icfir.h iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h
-analyzer.o: lmath.h main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h
-analyzer.o: nnrbypass.h nob.h nobII.h osctrl.h patchpanel.h phrot.h
-analyzer.o: resample.h reshb.h rmatch.h varsamp.h RXA.h comm.h sender.h
-analyzer.o: shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h utilities.h
-analyzer.o: wbfm.h wcpAGC.h
+analyzer.o: analyzer.h comm.h anf.h anr.h anull.h apfshadow.h bandpass.h
+analyzer.o: firmin.h fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h
+analyzer.o: comm.h cmath.h compress.h delay.h dexp.h div.h doublepole.h eer.h
+analyzer.o: emnr.h emph.h eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h
+analyzer.o: gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h comm.h iqc.h
+analyzer.o: nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h meter.h
+analyzer.o: meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
+analyzer.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
+analyzer.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
+analyzer.o: utilities.h wbfm.h wcpAGC.h
+anull.o: wdsp_platform.h wdsp_align.h
 bandpass.o: firmin.h fir.h wdsp_platform.h wdsp_align.h
 calcc.o: wdsp_platform.h wdsp_align.h
 cfcomp.o: nurbs.h
 cfir.o: wdsp_platform.h wdsp_align.h
 channel.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h
-channel.o: analyzer.h comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h
-channel.o: fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h
-channel.o: cmath.h compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h
-channel.o: sbnr.h ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h
-channel.o: fcurve.h fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h
-channel.o: iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h
-channel.o: main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h nnrbypass.h
-channel.o: nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h reshb.h
-channel.o: rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h slew.h
-channel.o: snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
+channel.o: analyzer.h comm.h anf.h anr.h anull.h apfshadow.h bandpass.h
+channel.o: firmin.h fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h
+channel.o: comm.h cmath.h compress.h delay.h dexp.h div.h doublepole.h eer.h
+channel.o: emnr.h emph.h eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h
+channel.o: gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h comm.h iqc.h
+channel.o: nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h meter.h
+channel.o: meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
+channel.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
+channel.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
+channel.o: utilities.h wbfm.h wcpAGC.h
 comm.o: wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h analyzer.h comm.h
-comm.o: anf.h anr.h apfshadow.h bandpass.h firmin.h fir.h calcc.h cblock.h
-comm.o: cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h delay.h
-comm.o: dexp.h div.h doublepole.h eer.h emnr.h sbnr.h
-comm.o: ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h fcurve.h
-comm.o: fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h
-comm.o: comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h
-comm.o: meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
-comm.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
-comm.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
-comm.o: utilities.h wbfm.h wcpAGC.h
+comm.o: anf.h anr.h anull.h apfshadow.h bandpass.h firmin.h fir.h calcc.h
+comm.o: cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h cmath.h compress.h
+comm.o: delay.h dexp.h div.h doublepole.h eer.h emnr.h emph.h eq.h fcurve.h
+comm.o: fmd.h fmmod.h fmsq.h functions.h gain.h gaussian.h gen.h icfir.h
+comm.o: iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h
+comm.o: main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h nnrbypass.h nob.h
+comm.o: nobII.h osctrl.h patchpanel.h phrot.h resample.h reshb.h rmatch.h
+comm.o: varsamp.h RXA.h comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h
+comm.o: TXA.h comm.h utilities.h wbfm.h wcpAGC.h
 dexp.o: wdsp_platform.h wdsp_align.h
 div.o: wdsp_platform.h wdsp_align.h
 doublepole.o: firmin.h fir.h wdsp_platform.h wdsp_align.h
@@ -987,16 +954,16 @@ fmsq.o: eq.h firmin.h fir.h nurbs.h wdsp_platform.h wdsp_align.h
 gaussian.o: firmin.h fir.h wdsp_platform.h wdsp_align.h
 iir.o: wdsp_platform.h wdsp_align.h
 iobuffs.o: comm.h wdsp_platform.h wdsp_align.h amd.h ammod.h amsq.h
-iobuffs.o: analyzer.h comm.h anf.h anr.h apfshadow.h bandpass.h firmin.h
-iobuffs.o: fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h comm.h
-iobuffs.o: cmath.h compress.h delay.h dexp.h div.h doublepole.h eer.h emnr.h
-iobuffs.o: sbnr.h ../libspecbleach/include/specbleach_adenoiser.h emph.h eq.h
-iobuffs.o: fcurve.h fmd.h fmmod.h fmsq.h gain.h gaussian.h gen.h icfir.h
-iobuffs.o: iir.h iobuffs.h comm.h iqc.h nurbs_spline.h nurbs_fit.h lmath.h
-iobuffs.o: main.h matchedCW.h meter.h meterlog10.h nbp.h nnr.h nnrbypass.h
-iobuffs.o: nob.h nobII.h osctrl.h patchpanel.h phrot.h resample.h reshb.h
-iobuffs.o: rmatch.h varsamp.h RXA.h comm.h sender.h shift.h siphon.h slew.h
-iobuffs.o: snb.h ssql.h TXA.h comm.h utilities.h wbfm.h wcpAGC.h
+iobuffs.o: analyzer.h comm.h anf.h anr.h anull.h apfshadow.h bandpass.h
+iobuffs.o: firmin.h fir.h calcc.h cblock.h cfcomp.h nurbs.h cfir.h channel.h
+iobuffs.o: comm.h cmath.h compress.h delay.h dexp.h div.h doublepole.h eer.h
+iobuffs.o: emnr.h emph.h eq.h fcurve.h fmd.h fmmod.h fmsq.h functions.h
+iobuffs.o: gain.h gaussian.h gen.h icfir.h iir.h iobuffs.h comm.h iqc.h
+iobuffs.o: nurbs_spline.h nurbs_fit.h lmath.h main.h matchedCW.h meter.h
+iobuffs.o: meterlog10.h nbp.h nnr.h nnrbypass.h nob.h nobII.h osctrl.h
+iobuffs.o: patchpanel.h phrot.h resample.h reshb.h rmatch.h varsamp.h RXA.h
+iobuffs.o: comm.h sender.h shift.h siphon.h slew.h snb.h ssql.h TXA.h comm.h
+iobuffs.o: utilities.h wbfm.h wcpAGC.h
 iqc.o: nurbs_spline.h nurbs_fit.h
 matchedCW.o: firmin.h fir.h wdsp_platform.h wdsp_align.h
 nbp.o: firmin.h fir.h wdsp_platform.h wdsp_align.h
@@ -1006,7 +973,6 @@ nobII.o: wdsp_platform.h wdsp_align.h
 nurbs_spline.o: nurbs_fit.h
 resample.o: wdsp_platform.h wdsp_align.h
 rmatch.o: varsamp.h wdsp_platform.h wdsp_align.h
-sbnr.o: ../libspecbleach/include/specbleach_adenoiser.h
 siphon.o: wdsp_platform.h wdsp_align.h
 snb.o: resample.h wdsp_platform.h wdsp_align.h
 utilities.o: wdsp_platform.h wdsp_align.h

@@ -173,10 +173,6 @@ struct _rxa
 	{
 		GAUSSIAN p;
 	} gaussian;
-    struct                                                                                      // NR4
-    {                                                                                           // NR4
-        SBNR p;                                                                                 // NR4
-    } sbnr;                                                                                     // NR4
 	struct
 	{
 		SPEAK p;

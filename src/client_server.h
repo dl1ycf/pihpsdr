@@ -601,11 +601,11 @@ typedef struct __attribute__((__packed__)) _receiver_data {
   mydouble nb_advtime;
   mydouble nb_thresh;
   mydouble nnr_floor;
-  mydouble nr4_reduction_amount;
-  mydouble nr4_smoothing_factor;
-  mydouble nr4_whitening_factor;
-  mydouble nr4_noise_rescale;
-  mydouble nr4_post_threshold;
+  mydouble obsolete_nr4_reduction_amount;    // OBSOLETE
+  mydouble obsolete_nr4_smoothing_factor;    // OBSOLETE
+  mydouble obsolete_nr4_whitening_factor;    // OBSOLETE
+  mydouble obsolete_nr4_noise_rescale;       // OBSOLETE
+  mydouble obsolete_nr4_post_threshold;      // OBSOLETE
   mydouble eq_freq[11];
   mydouble eq_gain[11];
   mydouble multi_notch_center[3];
@@ -645,7 +645,7 @@ typedef struct __attribute__((__packed__)) _receiver_data {
   uint8_t nr2_post_factor; // 0 ... 100
   uint8_t nr2_post_rate;   // 0 ... 100
   uint8_t nnr_model;
-  uint8_t nr4_noise_scaling_type;
+  uint8_t obsolete_nr4_noise_scaling_type;   // OBSOLETE
   uint8_t anf;
   uint8_t snb;
   uint8_t display_detector_mode;
@@ -968,11 +968,11 @@ typedef struct __attribute__((__packed__)) _noise_command {
   mydouble nr2_trained_threshold;
   mydouble nr2_trained_t2;
   mydouble nnr_floor;
-  mydouble nr4_reduction_amount;
-  mydouble nr4_smoothing_factor;
-  mydouble nr4_whitening_factor;
-  mydouble nr4_noise_rescale;
-  mydouble nr4_post_threshold;
+  mydouble obsolete_nr4_reduction_amount;   // OBSOLETE
+  mydouble obsolete_nr4_smoothing_factor;   // OBSOLETE
+  mydouble obsolete_nr4_whitening_factor;   // OBSOLETE
+  mydouble obsolete_nr4_noise_rescale;      // OBSOLETE
+  mydouble obsolete_nr4_post_threshold;     // OBSOLETE
   mydouble anf_gain;
   mydouble anf_leakage;
   //
@@ -994,7 +994,7 @@ typedef struct __attribute__((__packed__)) _noise_command {
   uint8_t  nr2_post_factor;
   uint8_t  nr2_post_rate;
   uint8_t  nnr_model;
-  uint8_t  nr4_noise_scaling_type;
+  uint8_t  obsolete_nr4_noise_scaling_type;  // OBSOLETE
 } NOISE_COMMAND;
 
 //

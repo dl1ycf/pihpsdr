@@ -339,14 +339,6 @@ void create_rxa (int channel)
 		ch[channel].dsp_rate,							// samplerate
 		1.0);                                           // gain
 
-    rxa[channel].sbnr.p = create_sbnr(                                                               // NR4
-        0,                                              // run                                       // NR4
-        0,                                              // position                                  // NR4
-        ch[channel].dsp_size,                           // buffer size                               // NR4
-        rxa[channel].midbuff,                           // input buffer                              // NR4
-        rxa[channel].midbuff,                           // output buffer                             // NR4
-        ch[channel].dsp_rate);                          // samplerate                                // NR4
-
 	rxa[channel].agc.p = create_wcpagc (
 		1,												// run
 		3,												// mode
@@ -553,7 +545,6 @@ void destroy_rxa (int channel)
 	destroy_nnrbypass    (rxa[channel].nnrbypass.p   );
 	destroy_nnr          (rxa[channel].nnr.p         );
 	destroy_emnr         (rxa[channel].emnr.p        );
-    destroy_sbnr         (rxa[channel].sbnr.p        );                                              // NR4
 	destroy_anr          (rxa[channel].anr.p         );
 	destroy_anf          (rxa[channel].anf.p         );
 	destroy_eqp          (rxa[channel].eqp.p         );
@@ -653,7 +644,6 @@ void xrxa (int channel)
 			xanf      (rxa[channel].anf.p,        0  );
 			xanr      (rxa[channel].anr.p,        0  );
 			xemnr     (rxa[channel].emnr.p,       0  );
-            xsbnr     (rxa[channel].sbnr.p,       0  );    // NR4
 		}
 	}
 	xnnrbypout(rxa[channel].nnrbypass.p);
@@ -669,7 +659,6 @@ void xrxa (int channel)
 		xanf          (rxa[channel].anf.p,        1  );
 		xanr          (rxa[channel].anr.p,        1  );
 		xemnr         (rxa[channel].emnr.p,       1  );
-        xsbnr         (rxa[channel].sbnr.p,       1  );   // NR4
 		xnnr          (rxa[channel].nnr.p,        1  );
 		xnnrq         (rxa[channel].nnr.p, rxa[channel].bp1.p, 1);
 	}
@@ -739,7 +728,6 @@ void setDSPSamplerate_rxa (int channel)
 	setSamplerate_anf (rxa[channel].anf.p, ch[channel].dsp_rate);
 	setSamplerate_anr (rxa[channel].anr.p, ch[channel].dsp_rate);
 	setSamplerate_emnr (rxa[channel].emnr.p, ch[channel].dsp_rate);
-    setSamplerate_sbnr (rxa[channel].sbnr.p, ch[channel].dsp_rate);                                  // NR4
 	setSamplerate_nnr (rxa[channel].nnr.p, ch[channel].dsp_rate);
 	setSamplerate_nnrbypass (rxa[channel].nnrbypass.p, ch[channel].dsp_rate);
 	setSamplerate_bandpass (rxa[channel].bp1.p, ch[channel].dsp_rate);
@@ -805,8 +793,6 @@ void setDSPBuffsize_rxa (int channel)
 	setSize_anr (rxa[channel].anr.p, ch[channel].dsp_size);
 	setBuffers_emnr (rxa[channel].emnr.p, rxa[channel].midbuff, rxa[channel].midbuff);
 	setSize_emnr (rxa[channel].emnr.p, ch[channel].dsp_size);
-    setBuffers_sbnr (rxa[channel].sbnr.p, rxa[channel].midbuff, rxa[channel].midbuff);               // NR4
-    setSize_sbnr (rxa[channel].sbnr.p, ch[channel].dsp_size);
 	setBuffers_nnr (rxa[channel].nnr.p, rxa[channel].midbuff, rxa[channel].midbuff);
 	setSize_nnr (rxa[channel].nnr.p, ch[channel].dsp_size);
 	setBuffers_nnrbypass (rxa[channel].nnrbypass.p, rxa[channel].midbuff, rxa[channel].midbuff);
@@ -951,7 +937,6 @@ void RXAbp1Set (int channel)
 		(RXAnrMode (rxa[channel].mode) &&
 		 (getRun_emnr (rxa[channel].emnr.p) ||
 		  run_nnrbypass                     ||
-          getRun_sbnr (rxa[channel].sbnr.p) ||                                               // NR4
 		  getRun_anf (rxa[channel].anf.p)   ||
 		  getRun_anr (rxa[channel].anr.p))))	setRun_bandpass (a, 1);
 	else							setRun_bandpass (a, 0);

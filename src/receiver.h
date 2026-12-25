@@ -156,15 +156,6 @@ typedef struct _receiver {
   //
   int nnr_model;
   double nnr_floor; // in dB
-  //
-  // NR4 parameters.
-  //
-  double nr4_reduction_amount;
-  double nr4_smoothing_factor;
-  double nr4_whitening_factor;
-  double nr4_noise_rescale;
-  double nr4_post_threshold;
-  int    nr4_noise_scaling_type;
 
   //
   // Manual Multi Notch Filter

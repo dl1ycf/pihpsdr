@@ -989,17 +989,6 @@ WDSP_API void SetTXALevelerTop (int channel, double maxgain);
 WDSP_API int WDSPwisdom (char* directory);
 WDSP_API char* wisdom_get_status (void);
 
-/* ---- sbnr.c ---------------------------------------------------------- */
-
-WDSP_API void SetRXASBNRRun (int channel, int run);
-WDSP_API void SetRXASBNRreductionAmount (int channel, float amount);
-WDSP_API void SetRXASBNRsmoothingFactor (int channel, float factor);
-WDSP_API void SetRXASBNRwhiteningFactor (int channel, float factor);
-WDSP_API void SetRXASBNRnoiseRescale (int channel, float factor);
-WDSP_API void SetRXASBNRpostFilterThreshold (int channel, float threshold);
-WDSP_API void SetRXASBNRnoiseScalingType(int channel, int noise_scaling_type);
-WDSP_API void SetRXASBNRPosition(int channel, int position);
-
 #ifdef __cplusplus
 }
 #endif

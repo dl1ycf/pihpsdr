@@ -49,7 +49,6 @@ warren@pratt.one
 #include "doublepole.h"
 #include "eer.h"
 #include "emnr.h"
-#include "sbnr.h"      // NR4
 #include "emph.h"
 #include "eq.h"
 #include "fcurve.h"

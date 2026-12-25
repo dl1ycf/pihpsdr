@@ -1197,7 +1197,6 @@ static gpointer client_tcp_thread(gpointer arg) {
       rx->nr2_post_factor         = data.nr2_post_factor;
       rx->nr2_post_rate           = data.nr2_post_rate;
       rx->nnr_model               = data.nnr_model;
-      rx->nr4_noise_scaling_type  = data.nr4_noise_scaling_type;
       rx->anf                     = data.anf;
       rx->snb                     = data.snb;
       rx->display_detector_mode   = data.display_detector_mode;
@@ -1238,11 +1237,6 @@ static gpointer client_tcp_thread(gpointer arg) {
       rx->nb_advtime              = from_double(data.nb_advtime);
       rx->nb_thresh               = from_double(data.nb_thresh);
       rx->nnr_floor               = from_double(data.nnr_floor);
-      rx->nr4_reduction_amount    = from_double(data.nr4_reduction_amount);
-      rx->nr4_smoothing_factor    = from_double(data.nr4_smoothing_factor);
-      rx->nr4_whitening_factor    = from_double(data.nr4_whitening_factor);
-      rx->nr4_noise_rescale       = from_double(data.nr4_noise_rescale);
-      rx->nr4_post_threshold      = from_double(data.nr4_post_threshold);
       rx->notch_min_width         = from_double(data.notch_min_width);
       for (int i = 0; i < 3; i++) {
         rx->multi_notch_enable[i] = data.multi_notch_enable[i];
