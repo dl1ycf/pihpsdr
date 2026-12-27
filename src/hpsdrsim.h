@@ -75,8 +75,9 @@ EXTERN int diversity;
 EXTERN int noiseblank;
 EXTERN int nb_pulse, nb_width;
 
-#define LENDIV 48000
-EXTERN double divtab[LENDIV];
+#define LENNB 48000
+EXTERN double nbtab[LENNB];
+
 
 //
 // A table of RX IQ data (60 seconds 48k sample rate)

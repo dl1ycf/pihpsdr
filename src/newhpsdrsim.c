@@ -893,7 +893,7 @@ void *rx_thread(void *data) {
   int sync, size;
   int myadc, syncadc;
   int rxptr;
-  int divptr;
+  int nbptr;
   int decimation = 1;
   int dumpptr1 = 0;
 #if defined(LOGFIRST) && defined(RXIQPLAY)
@@ -934,7 +934,7 @@ void *rx_thread(void *data) {
   noisept = 0;
   clock_gettime(CLOCK_MONOTONIC, &tsdelay);
   rxptr = NEWRTXLEN / 2 - 8192;
-  divptr = 0;
+  nbptr = 0;
   while (run) {
     if (ddcenable[myddc] <= 0 || rxrate[myddc] == 0 || rxfreq[myddc] == 0) {
       usleep(5000);
@@ -1078,8 +1078,15 @@ void *rx_thread(void *data) {
         // sync'ed RX:     use i0sample/q0sample for first member in pair,
         //                 and i1sample/q1sample for second member in pair
         //
-        i1sample = i0sample = noiseItab[noisept] * p2noisefac[myddc];
-        q1sample = q0sample = noiseQtab[noisept++] * p2noisefac[myddc];
+        if (diversity && !ptt) {
+          i0sample = 100.0 * rxatt0_dbl * noiseItab[noisept] * p2noisefac[myddc];
+          q0sample = 100.0 * rxatt0_dbl * noiseQtab[noisept] * p2noisefac[myddc];
+          i1sample = -200.0 * rxatt1_dbl * noiseQtab[noisept] * p2noisefac[myddc];
+          q1sample = 200.0 * rxatt1_dbl * noiseItab[noisept++] * p2noisefac[myddc];
+        } else {
+          i1sample = i0sample = noiseItab[noisept] * p2noisefac[myddc];
+          q1sample = q0sample = noiseQtab[noisept++] * p2noisefac[myddc];
+        }
         if (noisept == LENNOISE) { noisept = rand_r(&seed) / NOISEDIV; }
         //
         // PS: produce sample PAIRS,
@@ -1087,8 +1094,8 @@ void *rx_thread(void *data) {
         // b) original TX data (normalised)
         //
         // DIV: produce sample PAIRS,
-        // a) add man-made-noise on I-sample of RX channel
-        // b) add man-made-noise on Q-sample of "synced" channel
+        // a) add noise on I-sample of RX channel
+        // b) add noise on Q-sample of "synced" channel
         //
         if (sync && (myrate == 192) && ptt && (syncadc == n_adc)) {
           irsample = isample[rxptr];
@@ -1156,11 +1163,11 @@ void *rx_thread(void *data) {
           i0sample += irsample * 0.001;
           q0sample += qrsample * 0.001;
         }
-        if (diversity && !ptt) {
-          i0sample += 0.001 * rxatt0_dbl * divtab[divptr];
-          q1sample += 0.002 * rxatt1_dbl * divtab[divptr];
-          divptr += decimation;
-          if (divptr >= LENDIV) { divptr = 0; }
+        if (noiseblank && !ptt) {
+          i0sample += 0.001 * rxatt0_dbl * nbtab[nbptr];
+          q1sample += 0.002 * rxatt1_dbl * nbtab[nbptr];
+          nbptr += decimation;
+          if (nbptr >= LENNB) { nbptr = 0; }
         }
         if (sync) {
           sample = i0sample * 8388607.0;

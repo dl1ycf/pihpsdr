@@ -307,7 +307,7 @@ void noise_menu(GtkWidget *parent) {
   gtk_widget_set_size_request(line, -1, 3);
   gtk_grid_attach(GTK_GRID(grid), line, 0, 3, 20, 1);
   //
-  // Third row: select settings: NB, NR2, NNR, NR4, ANF settings
+  // Third row: select settings: NB, NR2, NNR, ANF settings
   //
   GtkWidget *nb_sel = gtk_radio_button_new_with_label_from_widget(NULL, "NB Settings");
   gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(nb_sel), 1);
@@ -330,7 +330,7 @@ void noise_menu(GtkWidget *parent) {
   g_signal_connect(btn, "toggled", G_CALLBACK(anf_sel_changed), NULL);
   //
   // Hiding/Showing ComboBoxes optimized for Touch-Screens does not
-  // work. Therefore, we have to group the NR, NB, and NR4 controls
+  // work. Therefore, we have to group the NR, NB, NNR, ANF controls
   // in a container, which then can be shown/hidden
   //
   // NB container at columns 0:4 and rows 5:7

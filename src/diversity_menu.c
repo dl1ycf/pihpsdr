@@ -763,9 +763,7 @@ static void mode_changed_cb(GtkWidget *widget, gpointer data) {
   //
   // Only whether the analysis thread exists depends on this control.
   //
-  if ((previous == DIV_MANUAL) != (div_auto_mode == DIV_MANUAL)) {
-    diversity_auto_restart();
-  } else if ((previous == DIV_AUTO_NULL && div_auto_mode == DIV_AUTO_SUM) ||
+  if ((previous == DIV_AUTO_NULL && div_auto_mode == DIV_AUTO_SUM) ||
              (previous == DIV_AUTO_SUM && div_auto_mode == DIV_AUTO_NULL)) {
     //
     // Null <-> Sum. Turn the weight in force through 180 degrees now, as
@@ -781,6 +779,8 @@ static void mode_changed_cb(GtkWidget *widget, gpointer data) {
     // inverted weight arrives with the next status push.
     //
     diversity_auto_invert();
+  } else {
+    diversity_auto_restart();
   }
 
   div_send_settings(DIV_ACTION_NONE);
@@ -1083,6 +1083,8 @@ void diversity_menu(GtkWidget *parent) {
   enable_b = btn;
   auto_btn = gtk_combo_box_text_new();
   gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(auto_btn), "Manual");
+  gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(auto_btn), "Floor");
+  gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(auto_btn), "NNR");
   gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(auto_btn), "Sum (co-phase antennas)");
   gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(auto_btn), "Null (cancel common signal)");
   gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(auto_btn), "Best (use the better antenna)");

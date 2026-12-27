@@ -1315,10 +1315,6 @@ void vfo_update(void) {
       cairo_set_source_rgba(cr, COLOUR_ATTN);
       cairo_show_text(cr, "NNR");
       break;
-    case 4:
-      cairo_set_source_rgba(cr, COLOUR_ATTN);
-      cairo_show_text(cr, "NR4");
-      break;
     default:
       cairo_set_source_rgba(cr, COLOUR_SHADE);
       cairo_show_text(cr, "NR");

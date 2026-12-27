@@ -933,7 +933,7 @@ RECEIVER *rx_create_receiver(int id, int width, int height) {
   create_anbEXT(rx->id, 1, rx->buffer_size, rx->sample_rate, 0.0001, 0.0001, 0.0001, 0.05, 20);
   create_nobEXT(rx->id, 1, 0, rx->buffer_size, rx->sample_rate, 0.0001, 0.0001, 0.0001, 0.05, 20);
   //
-  // If this is RX1, create DIVERSITY mixer
+  // If this is RX1, create DIVERSITY mixer and "automatic Nullifier"
   //
   if (rx->id == 0) {
     rx->div0_input_buffer = g_new(double, 2 * rx->buffer_size);
@@ -942,6 +942,9 @@ RECEIVER *rx_create_receiver(int id, int width, int height) {
     SetEXTDIVBuffsize(0, rx->buffer_size);
     SetEXTDIVOutput(0, 2);
     SetEXTDIVRun(0, 1);
+    create_anullEXT(0,0,2,0,rx->sample_rate);
+    SetEXTANULLMode(0, 0);
+    SetEXTANULLRun(0, 1);
     rx_set_div_ngp(div_norm, div_gain, div_phase);
   }
   //
@@ -1373,7 +1376,7 @@ void rx_add_div_iq_samples(double i0, double q0, double i1, double q1) {
   rx1->samples = rx1->samples + 1;
   if (rx1->samples >= rx1->buffer_size) {
     double *in[2] = {rx1->div0_input_buffer, rx1->div1_input_buffer};
-    double Iauto[2], Qauto[2];
+    double Irotate[2], Qrotate[2];
     switch (div_auto_mode) {
     case DIV_MANUAL:
       // do nothing
@@ -1382,8 +1385,8 @@ void rx_add_div_iq_samples(double i0, double q0, double i1, double q1) {
     case DIV_WDSP_NNR:
       // feed samples to WDSP "anull" instance, update rotations factors
       xanullEXT(0, rx1->buffer_size, in);
-      GetEXTANULLWeights(0, Iauto, Qauto);
-      SetEXTDIVRotate(0, 2, Iauto, Qauto);
+      GetEXTANULLWeights(0, Irotate, Qrotate);
+      SetEXTDIVRotate(0, 2, Irotate, Qrotate);
       break;
     case DIV_AUTO_SUM:
     case DIV_AUTO_NULL:
@@ -1391,6 +1394,7 @@ void rx_add_div_iq_samples(double i0, double q0, double i1, double q1) {
       // feed samples to "auto div" instances, this takes care in the background of
       // updating the rotation parameters
       diversity_auto_sample(rx1->div0_input_buffer, rx1->div1_input_buffer, rx1->buffer_size);
+      break;
     }
     xdivEXT(0, rx1->buffer_size,  in, rx1->iq_input_buffer);
     rx_full_buffer(rx1);
@@ -1963,6 +1967,8 @@ void rx_set_average(const RECEIVER *rx) {
 void rx_set_bandpass(const RECEIVER *rx) {
   ASSERT_SERVER();
   RXASetPassband(rx->id, (double)rx->filter_low, (double)rx->filter_high);
+  SetEXTANULLPassband(0, rx->filter_low, rx->filter_high);
+  SetEXTANULLEstBand(0, 500.0, 20000.0);
 }
 
 void rx_set_cw_peak(const RECEIVER *rx, int apf, double freq) {
@@ -2341,6 +2347,7 @@ void rx_set_offset(const RECEIVER *rx) {
     RXANBPSetShiftFrequency(rx->id, (double)offset);
     SetRXAShiftRun(rx->id, 1);
   }
+  SetEXTANULLShift(0, offset);
 }
 
 void rx_set_squelch(const RECEIVER *rx) {

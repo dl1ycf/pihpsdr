@@ -967,6 +967,7 @@ void diversity_auto_invert(void) {
   while (div_phase >  180.0) { div_phase -= 360.0; }
 
   while (div_phase < -180.0) { div_phase += 360.0; }
+  rx_set_div_rot(1.0, div_cos, div_sin);
 
 }
 
@@ -1094,6 +1095,7 @@ void diversity_auto_att_changed(int a, int delta_db) {
   if (div_track_gain >  27.0) { div_track_gain =  27.0; }
 
   if (div_track_gain < -27.0) { div_track_gain = -27.0; }
+  rx_set_div_rot(div_norm, div_cos, div_sin);
 }
 
 void diversity_auto_reset(void) {
@@ -4063,7 +4065,9 @@ void diversity_auto_gap(void) {
 void diversity_auto_start(void) {
   if (div_auto_running) { return; }
 
-  if (div_auto_mode == DIV_MANUAL) { return; }
+  if (div_auto_mode == DIV_MANUAL
+   || div_auto_mode == DIV_WDSP_FLOOR
+   || div_auto_mode == DIV_WDSP_NNR) { return; }
 
   if (!diversity_enabled || receivers < 1 || receiver[0] == NULL) { return; }
 
@@ -4234,9 +4238,13 @@ void diversity_auto_stop(void) {
 void diversity_auto_restart(void) {
   diversity_auto_stop();
 
-  if (diversity_enabled && div_auto_mode != DIV_MANUAL) {
-    diversity_auto_start();
+  if (!diversity_enabled) { return; }
+
+  if (div_auto_mode == DIV_MANUAL || div_auto_mode == DIV_WDSP_FLOOR || div_auto_mode == DIV_WDSP_NNR) {
+    return;
   }
+
+  diversity_auto_start();
 }
 
 //

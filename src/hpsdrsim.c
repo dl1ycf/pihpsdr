@@ -304,7 +304,7 @@ int main(int argc, char *argv[]) {
   int udp_retries = 0;
   int bytes_read, bytes_left;
   uint32_t *code0 = (uint32_t *) buffer;  // fast access to code of first buffer
-  double run, off, off2, inc;
+  double off, off2;
   struct timeval tvzero = {0, 0};
   fd_set fds;
   int fd;
@@ -502,44 +502,7 @@ int main(int argc, char *argv[]) {
     noiseItab[i] = ((double) rand_r(&seed) / j - 1.0) * 1.41421E-6;
     noiseQtab[i] = ((double) rand_r(&seed) / j - 1.0) * 1.41421E-6;
   }
-  //
-  // Use only one buffer, so diversity and
-  // noise blanker testing are mutually exclusive
-  // so diversity==0 means "no man-made noise",
-  //    diversity==1 && noiseblank == 0 means "noise for testing diversity"
-  //    diversity==1 && noiseblank == 1 means "noise for testing noise blanker"
-  //
-  if (noiseblank) { diversity = 1; }
-  if (diversity && !noiseblank) {
-    //
-    // The diversity signal is a "comb" with a lot
-    // of equally spaces cosines
-    //
-    t_print("DIVERSITY testing activated!\n");
-    t_print(".... producing some man-made noise\n");
-    memset(divtab, 0, LENDIV * sizeof(double));
-    for (j = 1; j <= 200; j++) {
-      run = 0.0;
-      off = 0.25 * j * j;
-      inc = j * 0.00039269908169872415480783042290994;
-      for (i = 0; i < LENDIV; i++) {
-        divtab[i] += cos(run + off);
-        run += inc;
-      }
-    }
-    // normalise
-    off = 0.0;
-    for (i = 0; i < LENDIV; i++) {
-      if ( divtab[i] > off) { off = divtab[i]; }
-      if (-divtab[i] > off) { off = -divtab[i]; }
-    }
-    off = 1.0 / off;
-    t_print("(normalizing with %f)\n", off);
-    for (i = 0; i < LENDIV; i++) {
-      divtab[i] = divtab[i] * off;
-    }
-  }
-  if (diversity && noiseblank) {
+  if (noiseblank) {
     //
     // Create impulse noise as a real-time signal
     // n impulses per second
@@ -547,11 +510,11 @@ int main(int argc, char *argv[]) {
     // about -80 dBm in 1000 Hz
     //
     off = sqrt(0.05 / (nb_pulse * nb_width));
-    memset(divtab, 0, LENDIV * sizeof(double));
+    memset(nbtab, 0, LENNB * sizeof(double));
     t_print("NOISE BLANKER test activated: %d pulses of width %d within %d samples\n",
-            nb_pulse, nb_width, LENDIV);
+            nb_pulse, nb_width, LENNB);
     for (i = 0; i < nb_pulse; i++) {
-      for (j = (i * LENDIV) / nb_pulse; j < (i * LENDIV) / nb_pulse + nb_width; j++) { divtab[j] = off; }
+      for (j = (i * LENNB) / nb_pulse; j < (i * LENNB) / nb_pulse + nb_width; j++) { nbtab[j] = off; }
     }
   }
   have_rxiq = 0;
@@ -1488,7 +1451,7 @@ void *handler_ep6(void *arg) {
   int32_t myisample, myqsample;
   struct timespec delay;
   long wait;
-  int noiseIQpt, divpt, rxptr;
+  int noiseIQpt, nbptr, rxptr;
   double i1, q1, ampl, fac1, fac1a, fac2, fac3, fac4;
   unsigned int seed;
   int decimation;
@@ -1497,7 +1460,7 @@ void *handler_ep6(void *arg) {
   header_offset = 0;
   counter = 0;
   noiseIQpt = 0;
-  divpt = 0;
+  nbptr = 0;
   rxptr = OLDRTXLEN / 2 - 4096;
   clock_gettime(CLOCK_MONOTONIC, &delay);
   while (1) {
@@ -1662,10 +1625,10 @@ void *handler_ep6(void *arg) {
           fac3 = txdrv_dbl * (IM0 + IM1 * ampl + IM2 * ampl * ampl);
           adc1isample = (txatt_dbl * i1 * fac3 + noiseItab[noiseIQpt] * p1noisefac) * 8388607.0;
           adc1qsample = (txatt_dbl * q1 * fac3 + noiseItab[noiseIQpt] * p1noisefac) * 8388607.0;
-        } else if (diversity && do_tone == 1) {
+        } else if (noiseblank && do_tone == 1) {
           // man made noise to ADC1 samples
-          adc1isample = (noiseItab[noiseIQpt] * p1noisefac + cos(tonearg) * fac1 + divtab[divpt] * fac2) * 8388607.0;
-          adc1qsample = (noiseQtab[noiseIQpt] * p1noisefac + sin(tonearg) * fac1                   ) * 8388607.0;
+          adc1isample = (noiseItab[noiseIQpt] * p1noisefac + cos(tonearg) * fac1 + nbtab[nbptr] * fac2) * 8388607.0;
+          adc1qsample = (noiseQtab[noiseIQpt] * p1noisefac + sin(tonearg) * fac1                      ) * 8388607.0;
         } else if (do_tone == 1) {
           adc1isample = (noiseItab[noiseIQpt] * p1noisefac + cos(tonearg) * fac1) * 8388607.0;
           adc1qsample = (noiseQtab[noiseIQpt] * p1noisefac + sin(tonearg) * fac1) * 8388607.0;
@@ -1686,10 +1649,10 @@ void *handler_ep6(void *arg) {
           fac3 = IM0 + IM1 * ampl + IM2 * ampl * ampl;
           adc2isample = (txatt_dbl * i1 * fac3 + noiseItab[noiseIQpt] * p1noisefac) * 8388607.0;
           adc2qsample = (txatt_dbl * q1 * fac3 + noiseItab[noiseIQpt] * p1noisefac) * 8388607.0;
-        } else if (diversity) {
+        } else if (noiseblank) {
           // man made noise to Q channel only
           adc2isample = noiseItab[noiseIQpt] * p1noisefac               * 8388607.0;        // Noise
-          adc2qsample = (noiseQtab[noiseIQpt] * p1noisefac + divtab[divpt] * fac4) * 8388607.0;
+          adc2qsample = (noiseQtab[noiseIQpt] * p1noisefac + nbtab[nbptr] * fac4) * 8388607.0;
         } else {
           adc2isample = noiseItab[noiseIQpt] * p1noisefac  * 8388607.0;                     // Noise
           adc2qsample = noiseQtab[noiseIQpt] * p1noisefac  * 8388607.0;
@@ -1758,8 +1721,8 @@ void *handler_ep6(void *arg) {
         if (tonearg2 > 6.3) { tonearg2 -= 6.283185307179586476925286766559; }
         if (tonearg < -6.3) { tonearg += 6.283185307179586476925286766559; }
         if (tonearg2 < -6.3) { tonearg2  += 6.283185307179586476925286766559; }
-        divpt += decimation;
-        if (divpt >= LENDIV) { divpt = 0; }
+        nbptr += decimation;
+        if (nbptr >= LENNB) { nbptr = 0; }
       }
     }
     //
