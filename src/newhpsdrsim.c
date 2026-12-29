@@ -1038,7 +1038,7 @@ void *rx_thread(void *data) {
     if (txptr < 0) {
       rxptr = NEWRTXLEN / 2 - 8192;
     }
-    if (have_rxiq && sync == 0 && myddc == 2 && labs(28100000L - rxfreq[myddc]) < 100000) {
+    if (have_rxiq && !sync  && myddc == 2 && labs(28100000L - rxfreq[myddc]) < 100000) {
       //
       // for RX1, if using 48k, 10m band, no Diversity: re-play dumped IQ data
       // in an endles loop
@@ -1053,7 +1053,7 @@ void *rx_thread(void *data) {
         *p++ = rxiqdump[dumpptr1++];
       }
 #if defined(LOGFIRST) && defined(RXIQPLAY)
-    } else if (myddc == 2 && sync == 0 && myrate == 192 && labs(28500000L - rxfreq[myddc]) < 100000
+    } else if (myddc == 2 && !sync 0 && myrate == 192 && labs(28500000L - rxfreq[myddc]) < 100000
                && logfirst_count > 100000) {
       for (int i = 0; i < size; i++) {
         if (dumpptr2 >= 6 * (logfirst_count - 1)) { dumpptr2 = 0; }
@@ -1079,25 +1079,34 @@ void *rx_thread(void *data) {
         //                 and i1sample/q1sample for second member in pair
         //
         if (diversity && !ptt) {
-          i0sample = 100.0 * rxatt0_dbl * noiseItab[noisept] * p2noisefac[myddc];
-          q0sample = 100.0 * rxatt0_dbl * noiseQtab[noisept] * p2noisefac[myddc];
-          i1sample = -200.0 * rxatt1_dbl * noiseQtab[noisept] * p2noisefac[myddc];
-          q1sample = 200.0 * rxatt1_dbl * noiseItab[noisept++] * p2noisefac[myddc];
+          //
+          // Make a really strong noise on both ADCs that is related by
+          // a defined gain (6 dB) and phase (90 degrees)
+          //
+          i0sample =  30.0 * noiseItab[noisept]   * p2noisefac[myddc];
+          q0sample =  30.0 * noiseQtab[noisept++]   * p2noisefac[myddc];
+          if (sync) {
+            i1sample = -60.0 * noiseQtab[noisept]   * p2noisefac[myddc];
+            q1sample =  60.0 * noiseItab[noisept++] * p2noisefac[myddc];
+          }
         } else {
-          i1sample = i0sample = noiseItab[noisept] * p2noisefac[myddc];
-          q1sample = q0sample = noiseQtab[noisept++] * p2noisefac[myddc];
+          //
+          // uncorrelated noise on both ADC's
+          //
+          i0sample = noiseItab[noisept] * p2noisefac[myddc];
+          q0sample = noiseQtab[noisept++] * p2noisefac[myddc];
+          if (sync) {
+            i1sample = noiseItab[noisept] * p2noisefac[myddc];
+            q1sample = noiseQtab[noisept++] * p2noisefac[myddc];
+          }
         }
-        if (noisept == LENNOISE) { noisept = rand_r(&seed) / NOISEDIV; }
-        //
-        // PS: produce sample PAIRS,
-        // a) distorted TX data (with Drive and Attenuation and ADC noise)
-        // b) original TX data (normalised)
-        //
-        // DIV: produce sample PAIRS,
-        // a) add noise on I-sample of RX channel
-        // b) add noise on Q-sample of "synced" channel
-        //
+        if (noisept >= LENNOISE - 1) { noisept = rand_r(&seed) / NOISEDIV; }
         if (sync && (myrate == 192) && ptt && (syncadc == n_adc)) {
+          //
+          // PS: produce sample PAIRS,
+          // a) distorted TX data (with Drive and Attenuation and ADC noise)
+          // b) original TX data (normalised)
+          //
           irsample = isample[rxptr];
           qrsample = qsample[rxptr++];
           if (rxptr >= NEWRTXLEN) { rxptr = 0; }
@@ -1115,27 +1124,20 @@ void *rx_thread(void *data) {
         } else if (do_tone == 1 && myadc == 0) {
           i0sample += cos(tonearg) * 0.0002239 * rxatt0_dbl;
           q0sample += sin(tonearg) * 0.0002239 * rxatt0_dbl;
-          tonearg += tonedelta;
-          if (tonearg > 6.3) { tonearg -= 6.283185307179586476925286766559; }
-          if (tonearg < -6.3) { tonearg += 6.283185307179586476925286766559; }
-        } else if (sync && do_tone == 1 && syncadc == 0) {
-          i1sample += cos(tonearg) * 0.0002239 * rxatt0_dbl;
-          q1sample += sin(tonearg) * 0.0002239 * rxatt0_dbl;
+          if (sync) {
+            i1sample += sin(tonearg) * 0.0001 * rxatt1_dbl;
+            q1sample -= cos(tonearg) * 0.0001 * rxatt1_dbl;
+          }
           tonearg += tonedelta;
           if (tonearg > 6.3) { tonearg -= 6.283185307179586476925286766559; }
           if (tonearg < -6.3) { tonearg += 6.283185307179586476925286766559; }
         } else if (do_tone == 2 && myadc == 0) {
           i0sample += (cos(tonearg) + cos(tonearg2)) * 0.0002239 * rxatt0_dbl;
           q0sample += (sin(tonearg) + sin(tonearg2)) * 0.0002239 * rxatt0_dbl;
-          tonearg += tonedelta;
-          tonearg2 += tonedelta2;
-          if (tonearg > 6.3) { tonearg -= 6.283185307179586476925286766559; }
-          if (tonearg2 > 6.3) { tonearg2 -= 6.283185307179586476925286766559; }
-          if (tonearg < -6.3) { tonearg += 6.283185307179586476925286766559; }
-          if (tonearg2 < -6.3) { tonearg2 += 6.283185307179586476925286766559; }
-        } else if (sync && do_tone == 2 && syncadc == 0) {
-          i1sample += (cos(tonearg) + cos(tonearg2)) * 0.0002239 * rxatt0_dbl;
-          q1sample += (sin(tonearg) + sin(tonearg2)) * 0.0002239 * rxatt0_dbl;
+          if (sync) {
+            i1sample += (sin(tonearg) + sin(tonearg2)) * 0.0001 * rxatt1_dbl;
+            q1sample -= (cos(tonearg) + cos(tonearg2)) * 0.0001 * rxatt1_dbl;
+          }
           tonearg += tonedelta;
           tonearg2 += tonedelta2;
           if (tonearg > 6.3) { tonearg -= 6.283185307179586476925286766559; }
@@ -1145,13 +1147,10 @@ void *rx_thread(void *data) {
         } else if (do_tone == 3 && myadc == 0) {
           i0sample += cos(tonearg) * pulseshape[t3p] * rxatt0_dbl;
           q0sample += sin(tonearg) * pulseshape[t3p] * rxatt0_dbl;
-          tonearg += tonedelta;
-          if (tonearg > 6.3) { tonearg -= 6.283185307179586476925286766559; }
-          if (tonearg < -6.3) { tonearg += 6.283185307179586476925286766559; }
-          if (++t3p >= 800 * myrate) { t3p = 0; }
-        } else if (sync && do_tone == 3 && syncadc == 0) {
-          i1sample += cos(tonearg) * pulseshape[t3p] * rxatt0_dbl;
-          q1sample += sin(tonearg) * pulseshape[t3p] * rxatt0_dbl;
+          if (sync) {
+            i1sample += 0.5 * sin(tonearg) * pulseshape[t3p] * rxatt1_dbl;
+            q1sample -= 0.5 * cos(tonearg) * pulseshape[t3p] * rxatt1_dbl;
+          }
           tonearg += tonedelta;
           if (tonearg > 6.3) { tonearg -= 6.283185307179586476925286766559; }
           if (tonearg < -6.3) { tonearg += 6.283185307179586476925286766559; }

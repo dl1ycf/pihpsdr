@@ -137,7 +137,11 @@ void rx_panadapter_update(RECEIVER *rx) {
   int mode = vfo[rx->id].mode;
   long long frequency = vfo[rx->id].frequency;
   int vfoband = vfo[rx->id].band;
-  double xoffset;
+  double xoffset, filter_left, filter_right;
+  //
+  // shadow: this panel is RX1 in diversity mode
+  //
+  int shadow = (diversity_enabled && rx->id == 1);
   //
   // soffset contains all corrections for attenuation and preamps
   // Perhaps some adjustment is necessary for those old radios which have
@@ -161,38 +165,42 @@ void rx_panadapter_update(RECEIVER *rx) {
     vfoband = vfo[0].band;
     mode = vfo[0].mode;
   }
+  filter_left = 0.0;
+  filter_right = 0.0;
   xoffset = rx->cAp * vfo[rx->id].offset;
   double rxpos = rx->cBp + xoffset;
-  double filter_left  = rx->cAp * rx->filter_low  + rxpos;
-  double filter_right = rx->cAp * rx->filter_high + rxpos;
-  if (mode == modeCWU) {
-    filter_left  -= cw_keyer_sidetone_frequency * rx->cAp;
-    filter_right -= cw_keyer_sidetone_frequency * rx->cAp;
-  } else if (mode == modeCWL) {
-    filter_left  += cw_keyer_sidetone_frequency * rx->cAp;
-    filter_right += cw_keyer_sidetone_frequency * rx->cAp;
-  }
-  if (vfoband == band60) {
-    for (int i = 0; i < channel_entries; i++) {
-      long long low_freq = band_channels_60m[i].frequency - (band_channels_60m[i].width / (long long)2);
-      long long hi_freq = band_channels_60m[i].frequency + (band_channels_60m[i].width / (long long)2);
-      double x1 = rx->cBp + (low_freq - frequency) * rx->cAp;
-      double x2 = rx->cBp + (hi_freq - frequency) * rx->cAp;
-      if (x1 < 0.0) { x1 = 0.0; }
-      if (x2 > rx->width) { x2 = rx->width; }
-      if (x2 - x1 > 1.0) {
-        cairo_set_source_rgba(cr, COLOUR_PAN_60M);
-        cairo_rectangle(cr, x1, 0.0, x2 - x1, myheight);
-        cairo_fill(cr);
+  if (!shadow) {
+    filter_left  = rx->cAp * rx->filter_low  + rxpos;
+    filter_right = rx->cAp * rx->filter_high + rxpos;
+    if (mode == modeCWU) {
+      filter_left  -= cw_keyer_sidetone_frequency * rx->cAp;
+      filter_right -= cw_keyer_sidetone_frequency * rx->cAp;
+    } else if (mode == modeCWL) {
+      filter_left  += cw_keyer_sidetone_frequency * rx->cAp;
+      filter_right += cw_keyer_sidetone_frequency * rx->cAp;
+    }
+    if (vfoband == band60) {
+      for (int i = 0; i < channel_entries; i++) {
+        long long low_freq = band_channels_60m[i].frequency - (band_channels_60m[i].width / (long long)2);
+        long long hi_freq = band_channels_60m[i].frequency + (band_channels_60m[i].width / (long long)2);
+        double x1 = rx->cBp + (low_freq - frequency) * rx->cAp;
+        double x2 = rx->cBp + (hi_freq - frequency) * rx->cAp;
+        if (x1 < 0.0) { x1 = 0.0; }
+        if (x2 > rx->width) { x2 = rx->width; }
+        if (x2 - x1 > 1.0) {
+          cairo_set_source_rgba(cr, COLOUR_PAN_60M);
+          cairo_rectangle(cr, x1, 0.0, x2 - x1, myheight);
+          cairo_fill(cr);
+        }
       }
     }
+    //
+    // Filter edges.
+    //
+    cairo_set_source_rgba (cr, COLOUR_PAN_FILTER);
+    cairo_rectangle(cr, filter_left, 0.0, filter_right - filter_left, myheight);
+    cairo_fill(cr);
   }
-  //
-  // Filter edges.
-  //
-  cairo_set_source_rgba (cr, COLOUR_PAN_FILTER);
-  cairo_rectangle(cr, filter_left, 0.0, filter_right - filter_left, myheight);
-  cairo_fill(cr);
   // plot the levels
   if (active) {
     cairo_set_source_rgba(cr, COLOUR_PAN_LINE);
@@ -583,29 +591,31 @@ void rx_panadapter_update(RECEIVER *rx) {
     // Determine noise floor and strongest peak in the passband "on the fly"
     //
     int noisecount = 0;
-    int ifl = (int) (filter_left + 0.5);
-    int ifr = (int) (filter_right + 0.5);
-    if (ifl < 0) { ifl = 0; }
-    if (ifr >= mywidth) { ifr = mywidth - 1; }
-    int maxi = ifl;
-    double smax = samples[ifl];
-    for (int i = ifl + 1; i <= ifr; i++) {
-      double s2 = (double)samples[i] + soffset;
-      if (s2 > smax) {
-        maxi = i;
-        smax = s2;
+    if (!shadow) {
+      int ifl = (int) (filter_left + 0.5);
+      int ifr = (int) (filter_right + 0.5);
+      if (ifl < 0) { ifl = 0; }
+      if (ifr >= mywidth) { ifr = mywidth - 1; }
+      int maxi = ifl;
+      double smax = samples[ifl];
+      for (int i = ifl + 1; i <= ifr; i++) {
+        double s2 = (double)samples[i] + soffset;
+        if (s2 > smax) {
+          maxi = i;
+          smax = s2;
+        }
       }
-    }
-    long long fmax = frequency + (maxi - rxpos) / rx->cAp;
-    //
-    // If smax is larger than ZBlevel, this marks a new frequency
-    // else, lower the old max with 5 dB per second
-    //
-    if (smax > rx->ZBlevel) {
-      rx->ZBfreq = fmax;
-      rx->ZBlevel = smax;
-    } else {
-      rx->ZBlevel = rx->ZBlevel - 5.0 / rx->fps;
+      long long fmax = frequency + (maxi - rxpos) / rx->cAp;
+      //
+      // If smax is larger than ZBlevel, this marks a new frequency
+      // else, lower the old max with 5 dB per second
+      //
+      if (smax > rx->ZBlevel) {
+        rx->ZBfreq = fmax;
+        rx->ZBlevel = smax;
+      } else {
+        rx->ZBlevel = rx->ZBlevel - 5.0 / rx->fps;
+      }
     }
     for (int i = 1; i < mywidth; i++) {
       double s2 = (double)samples[i] + soffset;
@@ -613,73 +623,75 @@ void rx_panadapter_update(RECEIVER *rx) {
       // Count number of pixels that exceed the noise floor
       // The target for this value is one fourth of all pixels
       //
-      if (s2 > rx->noise_floor) { noisecount++; }
+      if (s2 > rx->noise_floor && !shadow) { noisecount++; }
       s2 = floor((panhi - s2)
                  * (double) myheight
                  / (double) (panhi - panlo));
       cairo_line_to(cr, i, s2);
     }
-    double noisefrac = (double) noisecount / (double) mywidth;
-    double min5 = 50.0 / rx->fps;
-    double min1 = 10.0 / rx->fps;
-    if (noisefrac > 0.8) {
-      // nearly all pixels above the noise floor: it is much too low
-      rx->noise_floor += min5;
-    } else if (noisefrac > 0.3) {
-      // too many pixels above the noise floor: it is too low
-      rx->noise_floor += min1;
-    } else if (noisefrac > 0.1) {
-      // This is the target area
-    } else if (noisefrac > 0.02) {
-      //too few pixels above the noise floor: it is too high
-      rx->noise_floor -= min1;
-    } else {
-      //almost no pixels above the noise floor: it is much too high
-      rx->noise_floor -= min5;
-    }
-    if (rx->agc_automatic_gain && !radio_is_remote) {
-      //
-      // Bind "AGC green line" to the just determined noise floor,
-      // but do not change AGC gain if there are slight oscillations
-      //
-      if (rx->agc_thresh + soffset > rx->noise_floor + 10.0) {
-        // green line well above noise floor: increase AGC gain strongly
-        rx->agc_gain += min5;
-        rx_set_agc(rx);
-      }
-      if (rx->agc_thresh + soffset > rx->noise_floor + 3.0) {
-        // green line above noise floor: increase AGC gain
-        rx->agc_gain += min1;
-        rx_set_agc(rx);
-      } else if (rx->agc_thresh + soffset > rx->noise_floor - 3.0) {
-        // do nothing. This is the target area
-      } else if (rx->agc_thresh + soffset > rx->noise_floor - 10.0) {
-        // green line below noise floor: decrease AGC gain
-        rx->agc_gain -= min1;
-        rx_set_agc(rx);
+    if (!shadow) {
+      double noisefrac = (double) noisecount / (double) mywidth;
+      double min5 = 50.0 / rx->fps;
+      double min1 = 10.0 / rx->fps;
+      if (noisefrac > 0.8) {
+        // nearly all pixels above the noise floor: it is much too low
+        rx->noise_floor += min5;
+      } else if (noisefrac > 0.3) {
+        // too many pixels above the noise floor: it is too low
+        rx->noise_floor += min1;
+      } else if (noisefrac > 0.1) {
+        // This is the target area
+      } else if (noisefrac > 0.02) {
+        //too few pixels above the noise floor: it is too high
+        rx->noise_floor -= min1;
       } else {
-        // green line well below noise floor: decrease AGC gain strongly
-        rx->agc_gain -= min5;
-        rx_set_agc(rx);
+        //almost no pixels above the noise floor: it is much too high
+        rx->noise_floor -= min5;
       }
-    }
-    if (rx->pan_low_automatic) {
-      //
-      // Note this works independently on the client
-      //
-      // We do not want to make the panadapter "nervous".
-      // The panlow value is rounded to a multiple of 5, and
-      // an adjustment is only made if the difference between
-      // the target and the nominal value is larger than 5.
-      // For example, a noise floor oscillating between -119 and -121
-      // will constantly have pan_low = -120. Likewise, a noise floor
-      // oscillating between -116 and -118 will either have a constant
-      // (non-oscillating) pan_low of -115 or -120.
-      //
-      int target = rx->noise_floor - 25;
-      target = 5 * (target / 5);
-      if (rx->panadapter_low > target + 5 || rx->panadapter_low < target - 5) {
-        rx->panadapter_low = target;
+      if (rx->agc_automatic_gain && !radio_is_remote) {
+        //
+        // Bind "AGC green line" to the just determined noise floor,
+        // but do not change AGC gain if there are slight oscillations
+        //
+        if (rx->agc_thresh + soffset > rx->noise_floor + 10.0) {
+          // green line well above noise floor: increase AGC gain strongly
+          rx->agc_gain += min5;
+          rx_set_agc(rx);
+        }
+        if (rx->agc_thresh + soffset > rx->noise_floor + 3.0) {
+          // green line above noise floor: increase AGC gain
+          rx->agc_gain += min1;
+          rx_set_agc(rx);
+        } else if (rx->agc_thresh + soffset > rx->noise_floor - 3.0) {
+          // do nothing. This is the target area
+        } else if (rx->agc_thresh + soffset > rx->noise_floor - 10.0) {
+          // green line below noise floor: decrease AGC gain
+          rx->agc_gain -= min1;
+          rx_set_agc(rx);
+        } else {
+          // green line well below noise floor: decrease AGC gain strongly
+          rx->agc_gain -= min5;
+          rx_set_agc(rx);
+        }
+      }
+      if (rx->pan_low_automatic) {
+        //
+        // Note this works independently on the client
+        //
+        // We do not want to make the panadapter "nervous".
+        // The panlow value is rounded to a multiple of 5, and
+        // an adjustment is only made if the difference between
+        // the target and the nominal value is larger than 5.
+        // For example, a noise floor oscillating between -119 and -121
+        // will constantly have pan_low = -120. Likewise, a noise floor
+        // oscillating between -116 and -118 will either have a constant
+        // (non-oscillating) pan_low of -115 or -120.
+        //
+        int target = rx->noise_floor - 25;
+        target = 5 * (target / 5);
+        if (rx->panadapter_low > target + 5 || rx->panadapter_low < target - 5) {
+          rx->panadapter_low = target;
+        }
       }
     }
     cairo_pattern_t *gradient;
@@ -739,7 +751,7 @@ void rx_panadapter_update(RECEIVER *rx) {
     if (gradient) {
       cairo_pattern_destroy(gradient);
     }
-    if (rx->panadapter_peaks_on != 0) {
+    if (rx->panadapter_peaks_on != 0 && !shadow) {
       int num_peaks = rx->panadapter_num_peaks;
       gboolean peaks_in_passband = SET(rx->panadapter_peaks_in_passband_filled);
       gboolean hide_noise = SET(rx->panadapter_hide_noise_filled);

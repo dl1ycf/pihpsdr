@@ -84,7 +84,7 @@ typedef enum _rxaction {
   RXACTION_RX1,       // take 238 samples, deliver to RX1
   RXACTION_RX2,       // take 238 samples, deliver to RX2
   RXACTION_PS,        // take 2*119 samples, deliver  to PS engine
-  RXACTION_DIV        // take 2*119 samples, mix them, deliver to DIVERSITY mixer
+  RXACTION_DIV        // take 2*119 samples, deliver to DIVERSITY mixer
 } rxaction;
 
 static rxaction rxcase[MAX_DDC];

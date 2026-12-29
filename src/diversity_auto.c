@@ -1053,7 +1053,7 @@ static void div_reset_stats(void) {
 // the thing tying the two attenuators together used to protect.
 //
 void diversity_auto_att_changed(int a, int delta_db) {
-  if (radio_is_remote) { return; }
+  if (radio_is_remote || !div_auto_running) { return; }
 
   const int arm = (a == receiver[0]->adc) ? 0 : 1;
   const double shift = (arm == 1) ? (double)delta_db : -(double)delta_db;

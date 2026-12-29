@@ -242,9 +242,12 @@ ACTION_TABLE ActionTable[] = {
   {TUNE_MEMORY,         "Tune\nMem",            "TUNM",         AT_BTN},
   {DRIVE,               "TX Drive",             "TXDRV",        AT_KNB | AT_ENC | AT_SLD},
   {TWO_TONE,            "Two-Tone",             "2TONE",        AT_BTN},
+  {TX_MON,              "TX Monitor",           "TXMON",        AT_BTN},
   {TX_NOISE,            "TX Noise",             "TxNoise",      AT_BTN},
   {MENU_TX,             "TX\nMenu",             "TX",           AT_BTN},
   {VFO,                 "VFO",                  "VFO",          AT_ENC},
+  {VFO_MINUS,           "VFO-",                 "VFO-",         AT_BTN},
+  {VFO_PLUS,            "VFO+",                 "VFO+",         AT_BTN},
   {VFO_STEP_MINUS,      "VFO Step -",           "STEP-",        AT_BTN},
   {VFO_STEP_PLUS,       "VFO Step +",           "STEP+",        AT_BTN},
   {VFOA,                "VFO A",                "VFOA",         AT_ENC},
@@ -1580,6 +1583,13 @@ int process_action(gpointer data) {
       }
     }
     break;
+  case TX_MON:
+    if (a->mode == PRESSED) {
+      if (transmitter != NULL) {
+        transmitter->audiomonitor = NOT(transmitter->audiomonitor);
+      }
+    }
+    break;
   case TX_NOISE:
     if (a->mode == PRESSED) {
       if (transmitter != NULL) {
@@ -1596,6 +1606,18 @@ int process_action(gpointer data) {
         vfo_step(new);
         acc -= new*vfo_encoder_divisor;
       }
+    }
+    break;
+  case VFO_MINUS:
+    if (a->mode == PRESSED) {
+      vfo_id_step(active_receiver->id, -1);
+      g_idle_add(ext_vfo_update, NULL);
+    }
+    break;
+  case VFO_PLUS:
+    if (a->mode == PRESSED) {
+      vfo_id_step(active_receiver->id, 1);
+      g_idle_add(ext_vfo_update, NULL);
     }
     break;
   case VFO_STEP_MINUS:
